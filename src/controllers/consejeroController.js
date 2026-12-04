@@ -1,5 +1,9 @@
 const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
+const { claseDelConsejero } = require('./claseDelConsejero');
+
+// Cuántos sábados recientes se mandan por chico en mi-clase.
+const ASISTENCIAS_RECIENTES = 4;
 
 const MAX_EVALUACIONES = 200;
 const MAX_REQUISITOS_POR_EVALUACION = 100;
@@ -75,37 +79,21 @@ const validarEvaluaciones = (body) => {
   return { evaluaciones: body.evaluaciones, totalFirmas };
 };
 
-const obtenerMiUnidad = async (req, res) => {
+/**
+ * GET /api/consejero/mi-clase
+ * Los conquistadores de la clase que guía el consejero (de cualquier unidad), con su avance,
+ * su última firma y sus últimos sábados de asistencia.
+ */
+const obtenerMiClase = async (req, res) => {
   try {
-    const [consejeros] = await pool.execute(
-      `SELECT consejero.unidad_id, unidad.nombre AS unidad_nombre
-       FROM usuarios AS consejero
-       LEFT JOIN unidades AS unidad
-         ON unidad.id = consejero.unidad_id
-       WHERE consejero.id = ?
-         AND consejero.rol = 'CONSEJERO'
-         AND consejero.estado = 'ACTIVO'
-       LIMIT 1`,
-      [req.auth.userId]
-    );
-
-    if (consejeros.length === 0) {
-      return res.status(404).json({ mensaje: 'No se encontró el consejero autenticado' });
-    }
-
-    const { unidad_id: unidadId, unidad_nombre: unidadNombre } = consejeros[0];
-    if (unidadId === null || unidadId === undefined) {
-      return res.status(409).json({ mensaje: 'No tenés una unidad asignada' });
-    }
-
-    if (!unidadNombre) {
-      return res.status(409).json({ mensaje: 'La unidad asignada no existe' });
-    }
+    const clase = await claseDelConsejero(pool, req.auth.userId);
 
     const [miembros] = await pool.execute(
       `SELECT
         conquistador.id,
         conquistador.nombre_completo,
+        unidad.id AS unidad_id,
+        unidad.nombre AS unidad_nombre,
         clase.id AS clase_id,
         clase.nombre AS clase_nombre,
         clase.color_insignia,
@@ -113,12 +101,16 @@ const obtenerMiUnidad = async (req, res) => {
         COALESCE(avance.requisitos_completados, 0) AS requisitos_completados,
         (SELECT COUNT(*) FROM especialidades_usuario AS eu
           WHERE eu.usuario_id = conquistador.id) AS especialidades_completadas,
+        (SELECT MAX(pc.fecha_firma) FROM progreso_cuadernillo AS pc
+          WHERE pc.usuario_id = conquistador.id) AS ultima_firma,
         ${FOTO_VERSION_SQL}
       FROM usuarios AS conquistador
       LEFT JOIN fotos_perfil AS foto
         ON foto.usuario_id = conquistador.id
       LEFT JOIN clases AS clase
         ON clase.id = conquistador.clase_actual_id
+      LEFT JOIN unidades AS unidad
+        ON unidad.id = conquistador.unidad_id
       LEFT JOIN (
         SELECT
           integrante.id AS usuario_id,
@@ -141,14 +133,38 @@ const obtenerMiUnidad = async (req, res) => {
         GROUP BY integrante.id
       ) AS avance
         ON avance.usuario_id = conquistador.id
-      WHERE conquistador.unidad_id = ?
+      WHERE conquistador.clase_actual_id = ?
         AND conquistador.rol = 'CONQUISTADOR'
         AND conquistador.estado = 'ACTIVO'
       ORDER BY conquistador.nombre_completo ASC, conquistador.id ASC`,
-      [unidadId]
+      [clase.id]
     );
 
+    // Últimos sábados registrados de cada chico, para ver quién viene faltando seguido.
+    const ids = miembros.map((miembro) => miembro.id);
+    const asistenciaPorChico = new Map(ids.map((id) => [id, []]));
+    let ultimaAsistencia = null;
+    if (ids.length > 0) {
+      const [registros] = await pool.query(
+        `SELECT usuario_id, fecha, presente
+         FROM asistencia
+         WHERE usuario_id IN (?)
+           AND fecha >= CURRENT_DATE - INTERVAL 120 DAY
+         ORDER BY fecha DESC`,
+        [ids]
+      );
+      for (const registro of registros) {
+        const lista = asistenciaPorChico.get(registro.usuario_id);
+        if (lista && lista.length < ASISTENCIAS_RECIENTES) {
+          lista.push({ fecha: registro.fecha, presente: Boolean(registro.presente) });
+        }
+        if (!ultimaAsistencia || registro.fecha > ultimaAsistencia) ultimaAsistencia = registro.fecha;
+      }
+    }
+
     const conquistadores = miembros.map((miembro) => {
+      const recientes = asistenciaPorChico.get(miembro.id) || [];
+      const faltasSeguidas = recientes.findIndex((dia) => dia.presente);
       const totalRequisitos = Number(miembro.total_requisitos);
       const requisitosCompletados = Number(miembro.requisitos_completados);
 
@@ -157,6 +173,10 @@ const obtenerMiUnidad = async (req, res) => {
         nombre_completo: miembro.nombre_completo,
         especialidades_completadas: Number(miembro.especialidades_completadas),
         foto_version: fotoVersion(miembro),
+        ultima_firma: miembro.ultima_firma || null,
+        faltas_seguidas: faltasSeguidas === -1 ? recientes.length : faltasSeguidas,
+        asistencia_reciente: [...recientes].reverse(),
+        unidad: miembro.unidad_id === null ? null : { id: miembro.unidad_id, nombre: miembro.unidad_nombre },
         clase: miembro.clase_id === null
           ? null
           : {
@@ -175,11 +195,13 @@ const obtenerMiUnidad = async (req, res) => {
     });
 
     return res.json({
-      unidad: { id: unidadId, nombre: unidadNombre },
+      clase,
+      ultima_asistencia: ultimaAsistencia,
       conquistadores
     });
   } catch (error) {
-    console.error('Error en GET /api/consejero/mi-unidad:', error);
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    console.error('Error en GET /api/consejero/mi-clase:', error);
     return res.status(500).json({ mensaje: 'Error interno del servidor' });
   }
 };
@@ -204,41 +226,24 @@ const evaluarRequisitos = async (req, res) => {
     await connection.beginTransaction();
     transaccionIniciada = true;
 
-    const [consejeros] = await connection.execute(
-      `SELECT unidad_id
-       FROM usuarios
-       WHERE id = ?
-         AND rol = 'CONSEJERO'
-         AND estado = 'ACTIVO'
-       FOR UPDATE`,
-      [req.auth.userId]
-    );
-
-    if (consejeros.length === 0) {
-      throw crearErrorSolicitud(404, 'No se encontró el consejero autenticado');
-    }
-
-    const unidadId = consejeros[0].unidad_id;
-    if (unidadId === null || unidadId === undefined) {
-      throw crearErrorSolicitud(409, 'No tenés una unidad asignada');
-    }
+    const clase = await claseDelConsejero(connection, req.auth.userId, { bloquear: true });
 
     const placeholdersConquistadores = conquistadoresIds.map(() => '?').join(', ');
     const [conquistadores] = await connection.execute(
       `SELECT id, clase_actual_id
        FROM usuarios
        WHERE id IN (${placeholdersConquistadores})
-         AND unidad_id = ?
+         AND clase_actual_id = ?
          AND rol = 'CONQUISTADOR'
          AND estado = 'ACTIVO'
        FOR UPDATE`,
-      [...conquistadoresIds, unidadId]
+      [...conquistadoresIds, clase.id]
     );
 
     if (conquistadores.length !== conquistadoresIds.length) {
       throw crearErrorSolicitud(
         404,
-        'Uno o más conquistadores no pertenecen a tu unidad o no están activos'
+        'Uno o más conquistadores no son de tu clase o no están activos'
       );
     }
 
@@ -329,4 +334,4 @@ const evaluarRequisitos = async (req, res) => {
   }
 };
 
-module.exports = { obtenerMiUnidad, evaluarRequisitos };
+module.exports = { obtenerMiClase, evaluarRequisitos };

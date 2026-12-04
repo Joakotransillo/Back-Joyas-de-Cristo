@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { claseDelConsejero } = require('./claseDelConsejero');
 
 const MAX_TITULO = 150;
 const MAX_CONTENIDO = 2000;
@@ -11,23 +12,6 @@ const responderError = (res, error, ruta) => {
   if (error.status) return res.status(error.status).json({ mensaje: error.message });
   console.error(`Error en ${ruta}:`, error);
   return res.status(500).json({ mensaje: 'Error interno del servidor' });
-};
-
-// Unidad del consejero autenticado. Sin unidad no tiene tablón.
-const unidadDelConsejero = async (consejeroId) => {
-  const [filas] = await pool.execute(
-    `SELECT consejero.unidad_id, unidad.nombre AS unidad_nombre
-     FROM usuarios AS consejero
-     LEFT JOIN unidades AS unidad ON unidad.id = consejero.unidad_id
-     WHERE consejero.id = ? AND consejero.rol = 'CONSEJERO' AND consejero.estado = 'ACTIVO'`,
-    [consejeroId]
-  );
-
-  if (filas.length === 0) throw crearError(404, 'No se encontró el consejero autenticado');
-  if (filas[0].unidad_id === null || !filas[0].unidad_nombre) {
-    throw crearError(409, 'No tenés una unidad asignada');
-  }
-  return { id: filas[0].unidad_id, nombre: filas[0].unidad_nombre };
 };
 
 const avisoPublico = (fila, consejeroId) => ({
@@ -47,19 +31,19 @@ const CONSULTA_AVISOS = `
 
 /**
  * GET /api/consejero/anuncios
- * Los avisos publicados en el tablón de la unidad del consejero, del más nuevo al más viejo.
+ * Los avisos publicados en el tablón de la clase del consejero, del más nuevo al más viejo.
  */
 const listarAvisos = async (req, res) => {
   try {
-    const unidad = await unidadDelConsejero(req.auth.userId);
+    const clase = await claseDelConsejero(pool, req.auth.userId);
     const [filas] = await pool.execute(
       `${CONSULTA_AVISOS}
-       WHERE aviso.unidad_id = ?
+       WHERE aviso.clase_id = ?
        ORDER BY aviso.fecha_publicacion DESC, aviso.id DESC
        LIMIT ${LIMITE_LISTADO}`,
-      [unidad.id]
+      [clase.id]
     );
-    return res.json({ unidad, avisos: filas.map((fila) => avisoPublico(fila, req.auth.userId)) });
+    return res.json({ clase, avisos: filas.map((fila) => avisoPublico(fila, req.auth.userId)) });
   } catch (error) {
     return responderError(res, error, 'GET /api/consejero/anuncios');
   }
@@ -67,7 +51,7 @@ const listarAvisos = async (req, res) => {
 
 /**
  * POST /api/consejero/anuncios
- * Cuerpo: { titulo, contenido }. Publica un aviso en el tablón de la unidad del consejero.
+ * Cuerpo: { titulo, contenido }. Publica un aviso en el tablón de la clase del consejero.
  */
 const publicarAviso = async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
@@ -88,10 +72,10 @@ const publicarAviso = async (req, res) => {
   }
 
   try {
-    const unidad = await unidadDelConsejero(req.auth.userId);
+    const clase = await claseDelConsejero(pool, req.auth.userId);
     const [resultado] = await pool.execute(
-      'INSERT INTO avisos (titulo, contenido, unidad_id, autor_id) VALUES (?, ?, ?, ?)',
-      [titulo, contenido, unidad.id, req.auth.userId]
+      'INSERT INTO avisos (titulo, contenido, clase_id, autor_id) VALUES (?, ?, ?, ?)',
+      [titulo, contenido, clase.id, req.auth.userId]
     );
     const [filas] = await pool.execute(`${CONSULTA_AVISOS} WHERE aviso.id = ?`, [resultado.insertId]);
     return res.status(201).json({ mensaje: 'Aviso publicado', aviso: avisoPublico(filas[0], req.auth.userId) });
@@ -102,7 +86,7 @@ const publicarAviso = async (req, res) => {
 
 /**
  * DELETE /api/consejero/anuncios/:id
- * Saca un aviso del tablón. Cualquier consejero de la unidad puede hacerlo,
+ * Saca un aviso del tablón. Cualquier consejero de la clase puede hacerlo,
  * porque el tablón es compartido.
  */
 const borrarAviso = async (req, res) => {
@@ -112,13 +96,13 @@ const borrarAviso = async (req, res) => {
   }
 
   try {
-    const unidad = await unidadDelConsejero(req.auth.userId);
+    const clase = await claseDelConsejero(pool, req.auth.userId);
     const [resultado] = await pool.execute(
-      'DELETE FROM avisos WHERE id = ? AND unidad_id = ?',
-      [avisoId, unidad.id]
+      'DELETE FROM avisos WHERE id = ? AND clase_id = ?',
+      [avisoId, clase.id]
     );
     if (resultado.affectedRows === 0) {
-      return res.status(404).json({ mensaje: 'No encontramos ese aviso en el tablón de tu unidad' });
+      return res.status(404).json({ mensaje: 'No encontramos ese aviso en el tablón de tu clase' });
     }
     return res.json({ mensaje: 'Aviso eliminado' });
   } catch (error) {

@@ -203,9 +203,12 @@ CREATE TABLE avisos (
     contenido TEXT NOT NULL,
     fecha_publicacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     unidad_id INT,
+    clase_id INT,
     autor_id INT,
     CONSTRAINT fk_avisos_unidad
       FOREIGN KEY (unidad_id) REFERENCES unidades(id) ON DELETE CASCADE,
+    CONSTRAINT fk_avisos_clase
+      FOREIGN KEY (clase_id) REFERENCES clases(id) ON DELETE CASCADE,
     CONSTRAINT fk_avisos_autor
       FOREIGN KEY (autor_id) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

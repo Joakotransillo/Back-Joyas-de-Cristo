@@ -83,7 +83,7 @@ const borrarFoto = async (req, res) => {
 /**
  * GET /api/usuarios/:id/foto
  * Devuelve la foto de un integrante. Muchos son menores, así que solo la ven:
- * la persona misma, dirección, secretaría y el consejero de su unidad.
+ * la persona misma, dirección, secretaría y los consejeros de su clase o de su unidad.
  */
 const verFoto = async (req, res) => {
   const usuarioId = /^\d+$/.test(req.params.id) ? Number(req.params.id) : NaN;
@@ -93,10 +93,11 @@ const verFoto = async (req, res) => {
 
   try {
     const [filas] = await pool.execute(
-      `SELECT f.contenido, f.tipo, u.unidad_id, u.estado,
-         (SELECT unidad_id FROM usuarios WHERE id = ?) AS unidad_del_que_mira
+      `SELECT f.contenido, f.tipo, u.unidad_id, u.clase_actual_id, u.estado,
+         mira.unidad_id AS unidad_del_que_mira, mira.clase_actual_id AS clase_del_que_mira
        FROM fotos_perfil AS f
        JOIN usuarios AS u ON u.id = f.usuario_id
+       LEFT JOIN usuarios AS mira ON mira.id = ?
        WHERE f.usuario_id = ?`,
       [req.auth.userId, usuarioId]
     );
@@ -104,10 +105,12 @@ const verFoto = async (req, res) => {
     const foto = filas[0];
     const esPropia = usuarioId === req.auth.userId;
     const esAdministracion = req.auth.rol === 'DIRECTOR' || req.auth.rol === 'SECRETARIA';
+    // El consejero guía una clase y pertenece a una unidad: ve a los chicos de las dos.
+    const mismaClase = foto?.clase_actual_id != null && foto.clase_actual_id === foto.clase_del_que_mira;
+    const mismaUnidad = foto?.unidad_id != null && foto.unidad_id === foto.unidad_del_que_mira;
     const esSuConsejero = req.auth.rol === 'CONSEJERO'
       && foto?.estado === 'ACTIVO'
-      && foto.unidad_id !== null
-      && foto.unidad_id === foto.unidad_del_que_mira;
+      && (mismaClase || mismaUnidad);
 
     // Sin permiso se responde igual que sin foto, para no revelar quién tiene una.
     if (!foto || !(esPropia || esAdministracion || esSuConsejero)) {
