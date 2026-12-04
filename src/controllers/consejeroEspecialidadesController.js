@@ -1,29 +1,13 @@
 const pool = require('../config/db');
+const { claseDelConsejero } = require('./claseDelConsejero');
 
-// Una unidad tiene pocos conquistadores; el tope solo evita pedidos desmedidos.
+// Una clase tiene pocos conquistadores; el tope solo evita pedidos desmedidos.
 const MAX_CONQUISTADORES = 200;
 
 const crearError = (status, mensaje) => Object.assign(new Error(mensaje), { status });
 
 const parsearId = (valor) => (typeof valor === 'string' && /^\d+$/.test(valor) ? Number(valor) : valor);
 const esIdValido = (valor) => Number.isSafeInteger(valor) && valor > 0;
-
-// Unidad del consejero autenticado. Sin unidad no puede aprobar a nadie.
-const unidadDelConsejero = async (conexion, consejeroId) => {
-  const [filas] = await conexion.execute(
-    `SELECT consejero.unidad_id, unidad.nombre AS unidad_nombre
-     FROM usuarios AS consejero
-     LEFT JOIN unidades AS unidad ON unidad.id = consejero.unidad_id
-     WHERE consejero.id = ? AND consejero.rol = 'CONSEJERO' AND consejero.estado = 'ACTIVO'`,
-    [consejeroId]
-  );
-
-  if (filas.length === 0) throw crearError(404, 'No se encontró el consejero autenticado');
-  if (filas[0].unidad_id === null || !filas[0].unidad_nombre) {
-    throw crearError(409, 'No tenés una unidad asignada');
-  }
-  return { id: filas[0].unidad_id, nombre: filas[0].unidad_nombre };
-};
 
 const especialidadExistente = async (conexion, especialidadId) => {
   const [filas] = await conexion.execute(
@@ -42,7 +26,7 @@ const responderError = (res, error, ruta) => {
 
 /**
  * GET /api/consejero/especialidades/:id
- * Los conquistadores de la unidad del consejero y si ya aprobaron esa especialidad.
+ * Los conquistadores de la clase del consejero y si ya aprobaron esa especialidad.
  */
 const obtenerEspecialidadEnUnidad = async (req, res) => {
   const especialidadId = parsearId(req.params.id);
@@ -51,31 +35,31 @@ const obtenerEspecialidadEnUnidad = async (req, res) => {
   }
 
   try {
-    const unidad = await unidadDelConsejero(pool, req.auth.userId);
+    const clase = await claseDelConsejero(pool, req.auth.userId);
     const especialidad = await especialidadExistente(pool, especialidadId);
 
     const [filas] = await pool.execute(
       `SELECT c.id, c.nombre_completo,
-         cl.nombre AS clase_nombre, cl.color_insignia,
+         un.id AS unidad_id, un.nombre AS unidad_nombre,
          eu.fecha_completado,
          evaluador.nombre_completo AS evaluador_nombre
        FROM usuarios AS c
-       LEFT JOIN clases AS cl ON cl.id = c.clase_actual_id
+       LEFT JOIN unidades AS un ON un.id = c.unidad_id
        LEFT JOIN especialidades_usuario AS eu
          ON eu.usuario_id = c.id AND eu.especialidad_id = ?
        LEFT JOIN usuarios AS evaluador ON evaluador.id = eu.evaluador_id
-       WHERE c.unidad_id = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
+       WHERE c.clase_actual_id = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
        ORDER BY c.nombre_completo, c.id`,
-      [especialidadId, unidad.id]
+      [especialidadId, clase.id]
     );
 
     return res.json({
       especialidad,
-      unidad,
+      clase,
       conquistadores: filas.map((fila) => ({
         id: fila.id,
         nombre_completo: fila.nombre_completo,
-        clase: fila.clase_nombre ? { nombre: fila.clase_nombre, color_insignia: fila.color_insignia } : null,
+        unidad: fila.unidad_id === null ? null : { id: fila.unidad_id, nombre: fila.unidad_nombre },
         aprobada: fila.fecha_completado !== null,
         fecha_completado: fila.fecha_completado,
         evaluador_nombre: fila.evaluador_nombre
@@ -89,8 +73,8 @@ const obtenerEspecialidadEnUnidad = async (req, res) => {
 /**
  * POST /api/consejero/especialidades/evaluar
  * Cuerpo: { especialidad_id, conquistadores_ids: [..] }
- * Aprueba la especialidad a uno o varios conquistadores de la unidad del consejero.
- * Si alguno no es de su unidad, no se guarda nada.
+ * Aprueba la especialidad a uno o varios conquistadores de la clase del consejero.
+ * Si alguno no es de su clase, no se guarda nada.
  */
 const evaluarEspecialidad = async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : null;
@@ -124,18 +108,18 @@ const evaluarEspecialidad = async (req, res) => {
     await conexion.beginTransaction();
     enTransaccion = true;
 
-    const unidad = await unidadDelConsejero(conexion, req.auth.userId);
+    const clase = await claseDelConsejero(conexion, req.auth.userId);
     await especialidadExistente(conexion, especialidadId);
 
     const marcas = conquistadoresIds.map(() => '?').join(', ');
     const [propios] = await conexion.execute(
       `SELECT id FROM usuarios
-       WHERE id IN (${marcas}) AND unidad_id = ? AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'
+       WHERE id IN (${marcas}) AND clase_actual_id = ? AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'
        FOR UPDATE`,
-      [...conquistadoresIds, unidad.id]
+      [...conquistadoresIds, clase.id]
     );
     if (propios.length !== conquistadoresIds.length) {
-      throw crearError(404, 'Uno o más conquistadores no pertenecen a tu unidad o no están activos');
+      throw crearError(404, 'Uno o más conquistadores no son de tu clase o no están activos');
     }
 
     // Los que ya la tenían conservan su fecha y su evaluador originales. Se consultan
@@ -176,7 +160,7 @@ const evaluarEspecialidad = async (req, res) => {
 /**
  * DELETE /api/consejero/especialidades/:id/conquistadores/:conquistadorId
  * Deshace una aprobación (por ejemplo, si se tildó al chico equivocado).
- * Solo para conquistadores de la unidad del consejero.
+ * Solo para conquistadores de la clase del consejero.
  */
 const quitarEspecialidad = async (req, res) => {
   const especialidadId = parsearId(req.params.id);
@@ -186,17 +170,17 @@ const quitarEspecialidad = async (req, res) => {
   }
 
   try {
-    const unidad = await unidadDelConsejero(pool, req.auth.userId);
+    const clase = await claseDelConsejero(pool, req.auth.userId);
     const [resultado] = await pool.execute(
       `DELETE eu FROM especialidades_usuario AS eu
        JOIN usuarios AS c ON c.id = eu.usuario_id
        WHERE eu.especialidad_id = ? AND eu.usuario_id = ?
-         AND c.unidad_id = ? AND c.rol = 'CONQUISTADOR'`,
-      [especialidadId, conquistadorId, unidad.id]
+         AND c.clase_actual_id = ? AND c.rol = 'CONQUISTADOR'`,
+      [especialidadId, conquistadorId, clase.id]
     );
 
     if (resultado.affectedRows === 0) {
-      return res.status(404).json({ mensaje: 'Ese conquistador de tu unidad no tiene aprobada esta especialidad' });
+      return res.status(404).json({ mensaje: 'Ese conquistador de tu clase no tiene aprobada esta especialidad' });
     }
     return res.json({ mensaje: 'Aprobación quitada' });
   } catch (error) {

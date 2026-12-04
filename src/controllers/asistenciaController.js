@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
+const { claseDelConsejero } = require('./claseDelConsejero');
 
 const CAMPOS = ['presente', 'puntualidad', 'biblia', 'uniforme', 'cuota'];
 const MAX_REGISTROS = 300;
@@ -17,23 +18,16 @@ function fechaValida(valor) {
 }
 
 /**
- * Decide qué unidad puede ver o cargar el usuario:
- * el consejero solo la suya; secretaría y dirección, la que pidan (o la primera).
+ * Decide qué grupo puede ver o cargar el usuario:
+ * el consejero, los chicos de la clase que guía (de cualquier unidad);
+ * secretaría y dirección, la unidad que pidan (o la primera).
+ * Devuelve { unidad, clase, columna }: columna es por dónde se filtra a los chicos.
  */
-async function resolverUnidad(conexion, auth, unidadPedida) {
+async function resolverGrupo(conexion, auth, unidadPedida) {
   if (auth.rol === 'CONSEJERO') {
-    const [filas] = await conexion.execute(
-      `SELECT u.id, u.nombre
-       FROM usuarios AS c
-       JOIN unidades AS u ON u.id = c.unidad_id
-       WHERE c.id = ? AND c.rol = 'CONSEJERO' AND c.estado = 'ACTIVO'`,
-      [auth.userId]
-    );
-    if (filas.length === 0) throw crearError(409, 'No tenés una unidad asignada');
-    if (unidadPedida && unidadPedida !== filas[0].id) {
-      throw crearError(403, 'Solo podés tomar asistencia de tu unidad');
-    }
-    return filas[0];
+    if (unidadPedida) throw crearError(403, 'Solo podés tomar asistencia de tu clase');
+    const clase = await claseDelConsejero(conexion, auth.userId);
+    return { unidad: null, clase, columna: 'clase_actual_id', id: clase.id };
   }
 
   const [filas] = unidadPedida
@@ -42,12 +36,12 @@ async function resolverUnidad(conexion, auth, unidadPedida) {
   if (filas.length === 0) {
     throw crearError(unidadPedida ? 404 : 409, unidadPedida ? 'La unidad no existe' : 'Todavía no hay unidades cargadas');
   }
-  return filas[0];
+  return { unidad: filas[0], clase: null, columna: 'unidad_id', id: filas[0].id };
 }
 
 /**
  * GET /api/secretaria/asistencia?fecha=AAAA-MM-DD&unidad_id=N
- * Planilla de una unidad para una fecha, con lo que ya se haya cargado.
+ * Planilla de una unidad (o de la clase del consejero) para una fecha, con lo que ya se haya cargado.
  */
 const obtenerAsistencia = async (req, res) => {
   const fecha = req.query.fecha;
@@ -60,24 +54,26 @@ const obtenerAsistencia = async (req, res) => {
   }
 
   try {
-    const unidad = await resolverUnidad(pool, req.auth, unidadPedida);
+    const grupo = await resolverGrupo(pool, req.auth, unidadPedida);
 
     const [filas] = await pool.execute(
       `SELECT
         c.id, c.nombre_completo,
         cl.nombre AS clase_nombre, cl.color_insignia,
+        un.id AS unidad_id, un.nombre AS unidad_nombre,
         a.presente, a.puntualidad, a.biblia, a.uniforme, a.cuota,
         ${FOTO_VERSION_SQL}
       FROM usuarios AS c
       LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = c.id
       LEFT JOIN clases AS cl ON cl.id = c.clase_actual_id
+      LEFT JOIN unidades AS un ON un.id = c.unidad_id
       LEFT JOIN asistencia AS a ON a.usuario_id = c.id AND a.fecha = ?
-      WHERE c.unidad_id = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
+      WHERE c.${grupo.columna} = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
       ORDER BY c.nombre_completo, c.id`,
-      [fecha, unidad.id]
+      [fecha, grupo.id]
     );
 
-    let unidades = [unidad];
+    let unidades = [];
     if (req.auth.rol !== 'CONSEJERO') {
       [unidades] = await pool.execute('SELECT id, nombre FROM unidades ORDER BY nombre');
     }
@@ -87,6 +83,7 @@ const obtenerAsistencia = async (req, res) => {
       nombre_completo: fila.nombre_completo,
       foto_version: fotoVersion(fila),
       clase: fila.clase_nombre ? { nombre: fila.clase_nombre, color_insignia: fila.color_insignia } : null,
+      unidad: fila.unidad_id === null ? null : { id: fila.unidad_id, nombre: fila.unidad_nombre },
       registro: fila.presente === null
         ? null
         : Object.fromEntries(CAMPOS.map((campo) => [campo, Boolean(fila[campo])]))
@@ -94,7 +91,8 @@ const obtenerAsistencia = async (req, res) => {
 
     return res.json({
       fecha,
-      unidad,
+      unidad: grupo.unidad,
+      clase: grupo.clase,
       unidades,
       guardada: conquistadores.some((item) => item.registro !== null),
       conquistadores
@@ -109,7 +107,8 @@ const obtenerAsistencia = async (req, res) => {
 /**
  * POST /api/secretaria/asistencia
  * Body: { fecha, unidad_id?, registros: [{ conquistador_id, presente, puntualidad, biblia, uniforme, cuota }] }
- * Guarda (o corrige) la asistencia de una unidad. Si no estuvo presente, el resto queda en falso.
+ * Guarda (o corrige) la asistencia de una unidad (o de la clase del consejero).
+ * Si no estuvo presente, el resto queda en falso.
  */
 const guardarAsistencia = async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -149,16 +148,18 @@ const guardarAsistencia = async (req, res) => {
     await conexion.beginTransaction();
     transaccion = true;
 
-    const unidad = await resolverUnidad(conexion, req.auth, unidadPedida);
+    const grupo = await resolverGrupo(conexion, req.auth, unidadPedida);
     const ids = [...vistos];
     const [miembros] = await conexion.execute(
       `SELECT id FROM usuarios
        WHERE id IN (${ids.map(() => '?').join(', ')})
-         AND unidad_id = ? AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'`,
-      [...ids, unidad.id]
+         AND ${grupo.columna} = ? AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'`,
+      [...ids, grupo.id]
     );
     if (miembros.length !== ids.length) {
-      throw crearError(400, 'Uno o más conquistadores no pertenecen a la unidad o no están activos');
+      throw crearError(400, grupo.clase
+        ? 'Uno o más conquistadores no son de tu clase o no están activos'
+        : 'Uno o más conquistadores no pertenecen a la unidad o no están activos');
     }
 
     const valores = body.registros.map((registro) => {
@@ -194,7 +195,8 @@ const guardarAsistencia = async (req, res) => {
     return res.json({
       mensaje: 'Asistencia guardada',
       fecha: body.fecha,
-      unidad,
+      unidad: grupo.unidad,
+      clase: grupo.clase,
       guardados: valores.length,
       presentes: valores.filter((valor) => valor[2]).length
     });

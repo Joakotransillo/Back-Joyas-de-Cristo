@@ -78,7 +78,8 @@ const obtenerInicio = async (req, res) => {
     );
 
     let anuncios = [];
-    if (perfil.unidad_id !== null) {
+    // Los avisos llegan de los consejeros de su clase (la de su cuadernillo).
+    if (perfil.clase_id !== null) {
       const [avisos] = await pool.execute(
         `SELECT
           aviso.id,
@@ -91,13 +92,12 @@ const obtenerInicio = async (req, res) => {
         JOIN usuarios AS consejero
           ON consejero.id = aviso.autor_id
          AND consejero.rol = 'CONSEJERO'
-         AND consejero.unidad_id = aviso.unidad_id
          AND consejero.estado = 'ACTIVO'
-        WHERE aviso.unidad_id = ?
+        WHERE aviso.clase_id = ?
           AND aviso.fecha_publicacion <= CURRENT_TIMESTAMP
         ORDER BY aviso.fecha_publicacion DESC
         LIMIT 5`,
-        [perfil.unidad_id]
+        [perfil.clase_id]
       );
       anuncios = avisos;
     }

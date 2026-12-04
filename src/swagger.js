@@ -150,7 +150,7 @@ const swaggerDocument = {
     '/api/usuarios/{id}/foto': {
       get: {
         summary: 'Ver la foto de perfil de un integrante',
-        description: 'La ven la persona misma, dirección, secretaría y el consejero de su unidad. Sin permiso responde 404, igual que sin foto.',
+        description: 'La ven la persona misma, dirección, secretaría y los consejeros de su clase o de su unidad. Sin permiso responde 404, igual que sin foto.',
         tags: ['Autenticación'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
@@ -175,26 +175,29 @@ const swaggerDocument = {
         }
       }
     },
-    '/api/consejero/mi-unidad': {
+    '/api/consejero/mi-clase': {
       get: {
-        summary: 'Listar los conquistadores de la unidad del consejero y su avance',
+        summary: 'Listar los conquistadores de la clase que guía el consejero y su avance',
+        description: 'Chicos de esa clase de cualquier unidad, con avance, última firma, faltas seguidas y sus últimos sábados.',
         tags: ['Consejeros'],
         security: [{ bearerAuth: [] }],
         responses: {
           200: {
-            description: 'Unidad asignada y lista de conquistadores con su porcentaje de avance',
+            description: 'Clase del consejero y lista de conquistadores con su avance',
             content: {
               'application/json': {
                 schema: {
                   type: 'object',
                   properties: {
-                    unidad: {
+                    clase: {
                       type: 'object',
                       properties: {
                         id: { type: 'integer' },
-                        nombre: { type: 'string' }
+                        nombre: { type: 'string' },
+                        color_insignia: { type: 'string' }
                       }
                     },
+                    ultima_asistencia: { type: 'string', nullable: true, example: '2026-11-29' },
                     conquistadores: {
                       type: 'array',
                       items: {
@@ -222,14 +225,14 @@ const swaggerDocument = {
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
           404: { description: 'No se encontró el consejero autenticado' },
-          409: { description: 'El consejero no tiene una unidad asignada' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       }
     },
     '/api/consejero/anuncios': {
       get: {
-        summary: 'Avisos del tablón de la unidad del consejero',
+        summary: 'Avisos del tablón de la clase del consejero',
         description: 'Los 50 más recientes. propio indica si lo publicó el consejero autenticado.',
         tags: ['Consejero'],
         security: [{ bearerAuth: [] }],
@@ -237,12 +240,12 @@ const swaggerDocument = {
           200: { description: 'Unidad y avisos (id, titulo, contenido, fecha_publicacion, autor, propio)' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
-          409: { description: 'El consejero no tiene unidad asignada' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       },
       post: {
-        summary: 'Publicar un aviso en el tablón de la unidad',
+        summary: 'Publicar un aviso para los chicos de la clase',
         tags: ['Consejero'],
         security: [{ bearerAuth: [] }],
         requestBody: {
@@ -265,14 +268,14 @@ const swaggerDocument = {
           400: { description: 'Título vacío o demasiado largo, o campos no permitidos' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
-          409: { description: 'El consejero no tiene unidad asignada' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       }
     },
     '/api/consejero/anuncios/{id}': {
       delete: {
-        summary: 'Sacar un aviso del tablón de la unidad',
+        summary: 'Sacar un aviso del tablón de la clase',
         tags: ['Consejero'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
@@ -282,15 +285,15 @@ const swaggerDocument = {
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
           404: { description: 'El aviso no existe o es de otra unidad' },
-          409: { description: 'El consejero no tiene unidad asignada' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       }
     },
     '/api/consejero/especialidades/evaluar': {
       post: {
-        summary: 'Aprobar una especialidad a conquistadores de la unidad',
-        description: 'Si alguno ya la tenía, conserva su fecha y evaluador. Si alguno no es de la unidad del consejero, no se guarda nada.',
+        summary: 'Aprobar una especialidad a conquistadores de la clase',
+        description: 'Si alguno ya la tenía, conserva su fecha y evaluador. Si alguno no es de la clase del consejero, no se guarda nada.',
         tags: ['Consejero'],
         security: [{ bearerAuth: [] }],
         requestBody: {
@@ -313,25 +316,25 @@ const swaggerDocument = {
           400: { description: 'Cuerpo inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
-          404: { description: 'La especialidad no existe o un conquistador no es de la unidad' },
-          409: { description: 'El consejero no tiene unidad asignada' },
+          404: { description: 'La especialidad no existe o un conquistador no es de la clase' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       }
     },
     '/api/consejero/especialidades/{id}': {
       get: {
-        summary: 'Quiénes de la unidad tienen aprobada una especialidad',
+        summary: 'Quiénes de la clase tienen aprobada una especialidad',
         tags: ['Consejero'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
         responses: {
-          200: { description: 'Especialidad, unidad y conquistadores con aprobada, fecha_completado y evaluador_nombre' },
+          200: { description: 'Especialidad, clase y conquistadores (con su unidad) con aprobada, fecha_completado y evaluador_nombre' },
           400: { description: 'Identificador inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
           404: { description: 'La especialidad no existe' },
-          409: { description: 'El consejero no tiene unidad asignada' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -351,7 +354,44 @@ const swaggerDocument = {
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
           404: { description: 'Ese conquistador de la unidad no la tenía aprobada' },
-          409: { description: 'El consejero no tiene unidad asignada' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/consejero/conquistadores/{id}/ficha': {
+      get: {
+        summary: 'Ficha de un conquistador de la unidad',
+        description: 'Datos básicos (edad, clase, foto), avance, cuadernillo con fecha y evaluador de cada firma, especialidades aprobadas y las últimas 10 asistencias (de la más vieja a la más nueva).',
+        tags: ['Consejeros'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'conquistador, avance, cuadernillo (o null con motivo_sin_cuadernillo), especialidades y asistencia' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          404: { description: 'El conquistador no es de la clase o no está activo' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/consejero/conquistadores/{id}/requisitos/{requisitoId}': {
+      delete: {
+        summary: 'Quitar una firma del cuadernillo',
+        description: 'Para corregir una firma puesta por error. Solo sobre conquistadores de la clase del consejero.',
+        tags: ['Consejeros'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'requisitoId', in: 'path', required: true, schema: { type: 'integer' } }
+        ],
+        responses: {
+          200: { description: 'Firma quitada' },
+          400: { description: 'Identificadores inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          404: { description: 'El conquistador no es de la clase o el requisito no estaba firmado' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -359,7 +399,7 @@ const swaggerDocument = {
     '/api/consejero/evaluar': {
       post: {
         summary: 'Registrar la aprobación presencial de requisitos',
-        description: 'Cada entrada asocia un conquistador con uno o más requisitos aprobados. Se admiten varios conquistadores en una operación para evaluar a la unidad; todos deben pertenecer a la unidad del consejero y cada requisito debe corresponder a la clase actual del conquistador. La operación es atómica.',
+        description: 'Cada entrada asocia un conquistador con uno o más requisitos aprobados. Se admiten varios conquistadores en una operación para evaluar a la clase; todos deben ser de la clase que guía el consejero y cada requisito debe corresponder a la clase actual del conquistador. La operación es atómica.',
         tags: ['Consejeros'],
         security: [{ bearerAuth: [] }],
         requestBody: {
@@ -414,8 +454,8 @@ const swaggerDocument = {
           400: { description: 'Solicitud inválida, requisito inexistente o de otra clase' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'El usuario no tiene el rol de consejero' },
-          404: { description: 'No se encontró el consejero o uno de los conquistadores no pertenece a su unidad' },
-          409: { description: 'El consejero no tiene unidad o uno de los conquistadores no tiene clase' },
+          404: { description: 'No se encontró el consejero o uno de los conquistadores no es de su clase' },
+          409: { description: 'El consejero no tiene una clase a cargo' },
           500: { description: 'Error interno del servidor' }
         }
       }

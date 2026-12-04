@@ -173,16 +173,17 @@ SELECT
   (SELECT id FROM clases WHERE nombre = 'Guía' LIMIT 1),
   'ACTIVO';
 
--- Consejero de prueba de la unidad Amatista (la contraseña prevista es Consejero123!).
--- Sirve para probar el panel de unidad y la evaluación del sábado; quitarlo antes de usar el sistema con el club.
+-- Consejero de prueba: pertenece a la unidad Amatista y guía la clase Amigo (la contraseña prevista es Consejero123!).
+-- Sirve para probar el panel del consejero y la evaluación del sábado; quitarlo antes de usar el sistema con el club.
 INSERT IGNORE INTO usuarios
-  (nombre_completo, email, password_hash, rol, unidad_id, estado)
+  (nombre_completo, email, password_hash, rol, unidad_id, clase_actual_id, estado)
 SELECT
   'Consejero de Prueba',
   'consejero.prueba@joyasdecristo.com',
   '$2b$10$zjE0L1SWeHi6sftIdf3GzevkAn//EG2f2DU/sNeF1Dbx0xcOuLVp.',
   'CONSEJERO',
   (SELECT id FROM unidades WHERE nombre = 'Amatista' LIMIT 1),
+  (SELECT id FROM clases WHERE nombre = 'Amigo' LIMIT 1),
   'ACTIVO';
 
 -- Preguntas de EJEMPLO para probar la pantalla de especialidades.
