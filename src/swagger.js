@@ -322,6 +322,49 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/especialidades/categorias': {
+      get: {
+        summary: 'Categorías de especialidades del manual',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        description: 'En su orden, con sigla (la del código, EN001), nombre, color característico, total de especialidades y cuántas completó el usuario.',
+        responses: {
+          200: { description: 'categorias: id, sigla, nombre, color, orden, total, completadas' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades': {
+      get: {
+        summary: 'Especialidades ordenadas por categoría y código',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'categoria', in: 'query', required: false, schema: { type: 'string', example: 'EN' }, description: 'Sigla de la categoría para traer solo esa' }],
+        responses: {
+          200: { description: 'categoria (o null) y especialidades: id, nombre, codigo, categoria, categoria_sigla, categoria_color, insignia_url, total_preguntas, completada, fecha_completado' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          404: { description: 'No existe una categoría con esa sigla' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades/{id}': {
+      get: {
+        summary: 'Ficha de una especialidad con sus puntos',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        description: 'Incluye nivel y año de la ficha del manual. Cada punto puede traer incisos en líneas que empiezan con "a)", "b)"… El desarrollo solo lo reciben consejeros y dirección.',
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Especialidad con categoria_sigla, categoria_color, nivel, anio, completada y preguntas' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          404: { description: 'La especialidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/consejero/especialidades/{id}': {
       get: {
         summary: 'Quiénes de la clase tienen aprobada una especialidad',

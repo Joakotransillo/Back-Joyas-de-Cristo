@@ -39,14 +39,30 @@ CREATE TABLE categorias_cuadernillo (
       FOREIGN KEY (cuadernillo_id) REFERENCES cuadernillos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Categorías de especialidades del manual: la sigla es la del código (EN001) y el color, el característico.
+CREATE TABLE categorias_especialidad (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    sigla VARCHAR(4) NOT NULL,
+    nombre VARCHAR(80) NOT NULL,
+    color CHAR(7) NOT NULL,
+    orden INT NOT NULL,
+    UNIQUE KEY uq_categorias_especialidad_sigla (sigla),
+    UNIQUE KEY uq_categorias_especialidad_nombre (nombre)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- nivel y anio son el nivel de destreza y el año que figuran en la ficha del manual.
 CREATE TABLE especialidades (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     codigo VARCHAR(20) NULL,
-    categoria VARCHAR(50) NOT NULL,
+    categoria_id INT NOT NULL,
+    nivel TINYINT NULL,
+    anio SMALLINT NULL,
     insignia_url VARCHAR(255),
-    UNIQUE KEY uq_especialidades_nombre_categoria (nombre, categoria),
-    UNIQUE KEY uq_especialidades_codigo (codigo)
+    UNIQUE KEY uq_especialidades_nombre_categoria (nombre, categoria_id),
+    UNIQUE KEY uq_especialidades_codigo (codigo),
+    CONSTRAINT fk_especialidades_categoria
+      FOREIGN KEY (categoria_id) REFERENCES categorias_especialidad(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- El desarrollo es material para consejeros: la API solo lo envía a CONSEJERO y DIRECTOR.
