@@ -13,6 +13,7 @@ const especialidadesRoutes = require('./routes/especialidadesRoutes');
 const consejeroCuadernilloRoutes = require('./routes/consejeroCuadernilloRoutes');
 const directorRoutes = require('./routes/directorRoutes');
 const asistenciaRoutes = require('./routes/asistenciaRoutes');
+const usuariosRoutes = require('./routes/usuariosRoutes');
 
 const app = express();
 app.use(cors());
@@ -29,6 +30,7 @@ app.use('/api/consejero', consejeroCuadernilloRoutes);
 app.use('/api/director', directorRoutes);
 app.use('/api/secretaria', asistenciaRoutes);
 app.use('/api/especialidades', especialidadesRoutes);
+app.use('/api/usuarios', usuariosRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {

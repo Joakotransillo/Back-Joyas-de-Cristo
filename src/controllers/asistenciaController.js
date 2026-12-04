@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 
 const CAMPOS = ['presente', 'puntualidad', 'biblia', 'uniforme', 'cuota'];
 const MAX_REGISTROS = 300;
@@ -65,8 +66,10 @@ const obtenerAsistencia = async (req, res) => {
       `SELECT
         c.id, c.nombre_completo,
         cl.nombre AS clase_nombre, cl.color_insignia,
-        a.presente, a.puntualidad, a.biblia, a.uniforme, a.cuota
+        a.presente, a.puntualidad, a.biblia, a.uniforme, a.cuota,
+        ${FOTO_VERSION_SQL}
       FROM usuarios AS c
+      LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = c.id
       LEFT JOIN clases AS cl ON cl.id = c.clase_actual_id
       LEFT JOIN asistencia AS a ON a.usuario_id = c.id AND a.fecha = ?
       WHERE c.unidad_id = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
@@ -82,6 +85,7 @@ const obtenerAsistencia = async (req, res) => {
     const conquistadores = filas.map((fila) => ({
       id: fila.id,
       nombre_completo: fila.nombre_completo,
+      foto_version: fotoVersion(fila),
       clase: fila.clase_nombre ? { nombre: fila.clase_nombre, color_insignia: fila.color_insignia } : null,
       registro: fila.presente === null
         ? null

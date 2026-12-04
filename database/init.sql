@@ -1,6 +1,6 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
   solicitudes_registro, sesiones, usuarios, especialidades, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -86,6 +86,16 @@ CREATE TABLE sesiones (
     creada_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     KEY idx_sesiones_usuario_id (usuario_id),
     CONSTRAINT fk_sesiones_usuario
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Foto de perfil (ver migrations/007_fotos_perfil.sql).
+CREATE TABLE fotos_perfil (
+    usuario_id INT NOT NULL PRIMARY KEY,
+    contenido MEDIUMBLOB NOT NULL,
+    tipo VARCHAR(20) NOT NULL,
+    actualizada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_fotos_perfil_usuario
       FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

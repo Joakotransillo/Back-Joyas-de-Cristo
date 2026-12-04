@@ -1,5 +1,6 @@
 // src/controllers/authController.js
 const pool = require('../config/db');
+const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 const jwt = require('jsonwebtoken');
 const { hashPassword, comparePassword } = require('../utils/passwordHelper');
 const { randomUUID } = require('crypto');
@@ -236,10 +237,12 @@ const obtenerPerfil = async (req, res) => {
          un.nombre AS unidad_nombre,
          u.clase_actual_id,
          c.nombre AS clase_nombre,
-         c.color_insignia
+         c.color_insignia,
+         ${FOTO_VERSION_SQL}
       FROM usuarios u
       LEFT JOIN unidades un ON un.id = u.unidad_id
       LEFT JOIN clases c ON c.id = u.clase_actual_id
+      LEFT JOIN fotos_perfil foto ON foto.usuario_id = u.id
        WHERE u.id = ? AND u.estado = 'ACTIVO'`,
       [req.auth.userId]
     );
@@ -277,6 +280,7 @@ const obtenerPerfil = async (req, res) => {
             nombre: perfil.clase_nombre,
             color_insignia: perfil.color_insignia
           },
+        foto_version: fotoVersion(perfil),
         especialidades
       }
     });
