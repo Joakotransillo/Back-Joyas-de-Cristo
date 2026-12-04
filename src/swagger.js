@@ -178,6 +178,75 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/consejero/especialidades/evaluar': {
+      post: {
+        summary: 'Aprobar una especialidad a conquistadores de la unidad',
+        description: 'Si alguno ya la tenía, conserva su fecha y evaluador. Si alguno no es de la unidad del consejero, no se guarda nada.',
+        tags: ['Consejero'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['especialidad_id', 'conquistadores_ids'],
+                properties: {
+                  especialidad_id: { type: 'integer', example: 3 },
+                  conquistadores_ids: { type: 'array', items: { type: 'integer' }, example: [2, 3] }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'Aprobadas; devuelve aprobadas y ya_aprobadas' },
+          400: { description: 'Cuerpo inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          404: { description: 'La especialidad no existe o un conquistador no es de la unidad' },
+          409: { description: 'El consejero no tiene unidad asignada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/consejero/especialidades/{id}': {
+      get: {
+        summary: 'Quiénes de la unidad tienen aprobada una especialidad',
+        tags: ['Consejero'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Especialidad, unidad y conquistadores con aprobada, fecha_completado y evaluador_nombre' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          404: { description: 'La especialidad no existe' },
+          409: { description: 'El consejero no tiene unidad asignada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/consejero/especialidades/{id}/conquistadores/{conquistadorId}': {
+      delete: {
+        summary: 'Quitar una aprobación de especialidad',
+        tags: ['Consejero'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'conquistadorId', in: 'path', required: true, schema: { type: 'integer' } }
+        ],
+        responses: {
+          200: { description: 'Aprobación quitada' },
+          400: { description: 'Identificadores inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          404: { description: 'Ese conquistador de la unidad no la tenía aprobada' },
+          409: { description: 'El consejero no tiene unidad asignada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/consejero/evaluar': {
       post: {
         summary: 'Registrar la aprobación presencial de requisitos',

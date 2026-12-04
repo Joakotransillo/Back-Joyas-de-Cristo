@@ -109,7 +109,9 @@ const obtenerMiUnidad = async (req, res) => {
         clase.nombre AS clase_nombre,
         clase.color_insignia,
         COALESCE(avance.total_requisitos, 0) AS total_requisitos,
-        COALESCE(avance.requisitos_completados, 0) AS requisitos_completados
+        COALESCE(avance.requisitos_completados, 0) AS requisitos_completados,
+        (SELECT COUNT(*) FROM especialidades_usuario AS eu
+          WHERE eu.usuario_id = conquistador.id) AS especialidades_completadas
       FROM usuarios AS conquistador
       LEFT JOIN clases AS clase
         ON clase.id = conquistador.clase_actual_id
@@ -149,6 +151,7 @@ const obtenerMiUnidad = async (req, res) => {
       return {
         id: miembro.id,
         nombre_completo: miembro.nombre_completo,
+        especialidades_completadas: Number(miembro.especialidades_completadas),
         clase: miembro.clase_id === null
           ? null
           : {
