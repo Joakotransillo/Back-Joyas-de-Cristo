@@ -227,6 +227,66 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/consejero/anuncios': {
+      get: {
+        summary: 'Avisos del tablón de la unidad del consejero',
+        description: 'Los 50 más recientes. propio indica si lo publicó el consejero autenticado.',
+        tags: ['Consejero'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Unidad y avisos (id, titulo, contenido, fecha_publicacion, autor, propio)' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          409: { description: 'El consejero no tiene unidad asignada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      post: {
+        summary: 'Publicar un aviso en el tablón de la unidad',
+        tags: ['Consejero'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['titulo'],
+                properties: {
+                  titulo: { type: 'string', maxLength: 150, example: 'Salida al parque' },
+                  contenido: { type: 'string', maxLength: 2000, example: 'Traer agua y gorra.' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          201: { description: 'Aviso publicado' },
+          400: { description: 'Título vacío o demasiado largo, o campos no permitidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          409: { description: 'El consejero no tiene unidad asignada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/consejero/anuncios/{id}': {
+      delete: {
+        summary: 'Sacar un aviso del tablón de la unidad',
+        tags: ['Consejero'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Aviso eliminado' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no tiene el rol de consejero' },
+          404: { description: 'El aviso no existe o es de otra unidad' },
+          409: { description: 'El consejero no tiene unidad asignada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/consejero/especialidades/evaluar': {
       post: {
         summary: 'Aprobar una especialidad a conquistadores de la unidad',
