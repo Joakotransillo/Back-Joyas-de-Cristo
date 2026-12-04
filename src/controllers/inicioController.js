@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 
 const obtenerInicio = async (req, res) => {
   try {
@@ -16,8 +17,11 @@ const obtenerInicio = async (req, res) => {
         c.color_insignia,
         COALESCE(avance.total_requisitos, 0) AS total_requisitos,
         COALESCE(avance.requisitos_completados, 0) AS requisitos_completados,
-        COALESCE(especialidades.total, 0) AS especialidades_completadas
+        COALESCE(especialidades.total, 0) AS especialidades_completadas,
+        ${FOTO_VERSION_SQL}
       FROM usuarios AS u
+      LEFT JOIN fotos_perfil AS foto
+        ON foto.usuario_id = u.id
       LEFT JOIN unidades AS un
         ON un.id = u.unidad_id
       LEFT JOIN clases AS c
@@ -115,7 +119,8 @@ const obtenerInicio = async (req, res) => {
             nombre: perfil.clase_nombre,
             color_insignia: perfil.color_insignia
           },
-        especialidades_completadas: Number(perfil.especialidades_completadas)
+        especialidades_completadas: Number(perfil.especialidades_completadas),
+        foto_version: fotoVersion(perfil)
       },
       avance_clase: {
         requisitos_completados: requisitosCompletados,

@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 
 const MAX_EVALUACIONES = 200;
 const MAX_REQUISITOS_POR_EVALUACION = 100;
@@ -111,8 +112,11 @@ const obtenerMiUnidad = async (req, res) => {
         COALESCE(avance.total_requisitos, 0) AS total_requisitos,
         COALESCE(avance.requisitos_completados, 0) AS requisitos_completados,
         (SELECT COUNT(*) FROM especialidades_usuario AS eu
-          WHERE eu.usuario_id = conquistador.id) AS especialidades_completadas
+          WHERE eu.usuario_id = conquistador.id) AS especialidades_completadas,
+        ${FOTO_VERSION_SQL}
       FROM usuarios AS conquistador
+      LEFT JOIN fotos_perfil AS foto
+        ON foto.usuario_id = conquistador.id
       LEFT JOIN clases AS clase
         ON clase.id = conquistador.clase_actual_id
       LEFT JOIN (
@@ -152,6 +156,7 @@ const obtenerMiUnidad = async (req, res) => {
         id: miembro.id,
         nombre_completo: miembro.nombre_completo,
         especialidades_completadas: Number(miembro.especialidades_completadas),
+        foto_version: fotoVersion(miembro),
         clase: miembro.clase_id === null
           ? null
           : {

@@ -114,6 +114,55 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/auth/me/foto': {
+      put: {
+        summary: 'Subir o reemplazar la foto de perfil propia',
+        description: 'El cuerpo es la imagen cruda (JPEG, PNG o WebP) de hasta 300 KB. El front la achica a 320x320 antes de enviarla.',
+        tags: ['Autenticación'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+            'image/png': { schema: { type: 'string', format: 'binary' } },
+            'image/webp': { schema: { type: 'string', format: 'binary' } }
+          }
+        },
+        responses: {
+          200: { description: 'Foto guardada; devuelve foto_version' },
+          400: { description: 'El archivo no es una imagen JPEG, PNG o WebP' },
+          401: { description: 'Token inválido, vencido o sesión cerrada' },
+          413: { description: 'La foto supera los 300 KB' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      delete: {
+        summary: 'Quitar la foto de perfil propia',
+        tags: ['Autenticación'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Foto eliminada' },
+          401: { description: 'Token inválido, vencido o sesión cerrada' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/usuarios/{id}/foto': {
+      get: {
+        summary: 'Ver la foto de perfil de un integrante',
+        description: 'La ven la persona misma, dirección, secretaría y el consejero de su unidad. Sin permiso responde 404, igual que sin foto.',
+        tags: ['Autenticación'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'La imagen', content: { 'image/*': { schema: { type: 'string', format: 'binary' } } } },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Token inválido, vencido o sesión cerrada' },
+          404: { description: 'Sin foto o sin permiso para verla' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/auth/sesiones': {
       delete: {
         summary: 'Cerrar la sesión actual y revocar su JWT',

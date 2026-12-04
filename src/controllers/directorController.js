@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const pool = require('../config/db');
+const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 const { hashPassword } = require('../utils/passwordHelper');
 
 // Letras y números fáciles de dictar o copiar: sin 0/O, 1/l/I.
@@ -348,6 +349,7 @@ const usuarioPublico = (fila) => ({
   fecha_nacimiento: fila.fecha_nacimiento,
   rol: fila.rol,
   estado: fila.estado,
+  foto_version: fotoVersion(fila),
   unidad: fila.unidad_id === null ? null : { id: fila.unidad_id, nombre: fila.unidad_nombre },
   clase: fila.clase_id === null ? null : { id: fila.clase_id, nombre: fila.clase_nombre, color_insignia: fila.color_insignia }
 });
@@ -355,8 +357,10 @@ const usuarioPublico = (fila) => ({
 const CONSULTA_USUARIOS = `
   SELECT u.id, u.nombre_completo, u.email, u.fecha_nacimiento, u.rol, u.estado,
     un.id AS unidad_id, un.nombre AS unidad_nombre,
-    cl.id AS clase_id, cl.nombre AS clase_nombre, cl.color_insignia
+    cl.id AS clase_id, cl.nombre AS clase_nombre, cl.color_insignia,
+    ${FOTO_VERSION_SQL}
   FROM usuarios AS u
+  LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = u.id
   LEFT JOIN unidades AS un ON un.id = u.unidad_id
   LEFT JOIN clases AS cl ON cl.id = u.clase_actual_id`;
 
