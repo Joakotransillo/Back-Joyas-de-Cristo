@@ -1,16 +1,6 @@
-const crypto = require('crypto');
 const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
-const { hashPassword } = require('../utils/passwordHelper');
-
-// Letras y números fáciles de dictar o copiar: sin 0/O, 1/l/I.
-const ALFABETO = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-/** Contraseña temporal legible, por ejemplo "Joyas-k7Qm-p4Xz". */
-const generarContrasenaTemporal = () => {
-  const bloque = () => Array.from(crypto.randomBytes(4), (byte) => ALFABETO[byte % ALFABETO.length]).join('');
-  return `Joyas-${bloque()}-${bloque()}`;
-};
+const { hashPassword, generarContrasenaTemporal } = require('../utils/passwordHelper');
 
 const crearError = (status, mensaje) => Object.assign(new Error(mensaje), { status });
 
@@ -472,7 +462,49 @@ const darDeBajaUsuario = (req, res) => {
   return editarUsuario(req, res);
 };
 
+/**
+ * DELETE /api/director/usuarios/:id/permanente
+ * Elimina para siempre a un integrante que ya está dado de baja: su cuenta, foto, planilla
+ * médica, avance del cuadernillo, especialidades y asistencia. Lo que hizo por otros (firmas,
+ * avisos, asistencia que tomó) queda, sin su nombre. Su correo queda libre para pedir cuenta nueva.
+ */
+const eliminarUsuario = async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ mensaje: 'El identificador del usuario no es válido' });
+  }
+  if (id === req.auth.userId) {
+    return res.status(409).json({ mensaje: 'No podés eliminar tu propia cuenta' });
+  }
+
+  let connection;
+  try {
+    connection = await pool.getConnection();
+    await connection.beginTransaction();
+    const [filas] = await connection.execute(
+      'SELECT id, nombre_completo, estado FROM usuarios WHERE id = ? FOR UPDATE',
+      [id]
+    );
+    if (filas.length === 0) throw crearError(404, 'No encontramos a ese integrante');
+    if (filas[0].estado !== 'INACTIVO') {
+      throw crearError(409, 'Primero dalo de baja; después lo podés eliminar');
+    }
+    // Las tablas que dependen del usuario se borran en cascada o quedan sin autor (ver init.sql).
+    await connection.execute('DELETE FROM usuarios WHERE id = ?', [id]);
+    await connection.commit();
+    return res.json({ mensaje: 'Integrante eliminado', id });
+  } catch (error) {
+    if (connection) await connection.rollback();
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    console.error('Error en DELETE /api/director/usuarios/:id/permanente:', error);
+    return res.status(500).json({ mensaje: 'Error interno del servidor' });
+  } finally {
+    if (connection) connection.release();
+  }
+};
+
 module.exports = {
+  eliminarUsuario,
   listarSolicitudes,
   obtenerCatalogo,
   responderSolicitud,

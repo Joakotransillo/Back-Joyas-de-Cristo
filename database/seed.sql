@@ -154,11 +154,28 @@ INSERT IGNORE INTO unidades (nombre, logo_url) VALUES
 ('Esmeralda', NULL),
 ('Calcedonia', NULL);
 
-INSERT IGNORE INTO especialidades (nombre, categoria, insignia_url) VALUES
-('Arte de Acampar', 'Actividades al Aire Libre', NULL),
-('Naturaleza Silvestre', 'Estudio de la Naturaleza', NULL),
-('Primeros Auxilios I', 'Salud y Ciencia', NULL),
-('Nudos y Amarres', 'Habilidades Prácticas', NULL);
+INSERT IGNORE INTO categorias_especialidad (sigla, nombre, color, orden) VALUES
+('AD', 'ADRA', '#1F3F7A', 1),
+('HM', 'Artes y Habilidades Manuales', '#2C78AD', 2),
+('AA', 'Actividades Agrícolas', '#7A4E2A', 3),
+('AM', 'Actividades Misioneras y Comunitarias', '#2A5BD7', 4),
+('AP', 'Actividades Profesionales', '#B23A35', 5),
+('AR', 'Actividades Recreativas', '#2E7D46', 6),
+('CS', 'Ciencia y Salud', '#6B46A8', 7),
+('EN', 'Estudio de la Naturaleza', '#5E6670', 8),
+('HD', 'Habilidades Domésticas', '#E0B11E', 9),
+('ME', 'Maestrías', '#2F2B3A', 10);
+
+-- Especialidades de prueba (sin código): database/especialidades.sql las pasa a su ficha del manual.
+INSERT IGNORE INTO especialidades (nombre, categoria_id, insignia_url)
+SELECT e.nombre, c.id, NULL
+FROM (
+  SELECT 'Arte de Acampar' AS nombre, 'AR' AS sigla
+  UNION ALL SELECT 'Naturaleza Silvestre', 'EN'
+  UNION ALL SELECT 'Primeros Auxilios I', 'CS'
+  UNION ALL SELECT 'Nudos y Amarres', 'AR'
+) AS e
+JOIN categorias_especialidad AS c ON c.sigla = e.sigla;
 
 -- Usuario director por defecto (la contraseña prevista es Admin123!).
 INSERT IGNORE INTO usuarios

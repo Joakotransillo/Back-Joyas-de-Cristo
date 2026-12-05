@@ -1,8 +1,8 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
-  solicitudes_registro, sesiones, usuarios, especialidades, clases, unidades;
+  solicitudes_registro, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE unidades (
@@ -39,14 +39,32 @@ CREATE TABLE categorias_cuadernillo (
       FOREIGN KEY (cuadernillo_id) REFERENCES cuadernillos(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Categorías de especialidades del manual: la sigla es la del código (EN001) y el color, el característico.
+CREATE TABLE categorias_especialidad (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    sigla VARCHAR(4) NOT NULL,
+    nombre VARCHAR(80) NOT NULL,
+    color CHAR(7) NOT NULL,
+    orden INT NOT NULL,
+    UNIQUE KEY uq_categorias_especialidad_sigla (sigla),
+    UNIQUE KEY uq_categorias_especialidad_nombre (nombre)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- nivel, anio, institucion y nota son los datos que figuran en la ficha del manual.
 CREATE TABLE especialidades (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
     codigo VARCHAR(20) NULL,
-    categoria VARCHAR(50) NOT NULL,
+    categoria_id INT NOT NULL,
+    nivel TINYINT NULL,
+    anio SMALLINT NULL,
+    institucion VARCHAR(120) NULL,
+    nota TEXT NULL,
     insignia_url VARCHAR(255),
-    UNIQUE KEY uq_especialidades_nombre_categoria (nombre, categoria),
-    UNIQUE KEY uq_especialidades_codigo (codigo)
+    UNIQUE KEY uq_especialidades_nombre_categoria (nombre, categoria_id),
+    UNIQUE KEY uq_especialidades_codigo (codigo),
+    CONSTRAINT fk_especialidades_categoria
+      FOREIGN KEY (categoria_id) REFERENCES categorias_especialidad(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- El desarrollo es material para consejeros: la API solo lo envía a CONSEJERO y DIRECTOR.
@@ -97,6 +115,30 @@ CREATE TABLE fotos_perfil (
     actualizada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     CONSTRAINT fk_fotos_perfil_usuario
       FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Planilla médica escaneada de cada conquistador (ver migrations/011_planillas_medicas.sql).
+CREATE TABLE planillas_medicas (
+    usuario_id INT NOT NULL PRIMARY KEY,
+    fecha DATE NOT NULL,
+    subida_por INT NULL,
+    actualizada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_planillas_medicas_usuario
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    CONSTRAINT fk_planillas_medicas_subida_por
+      FOREIGN KEY (subida_por) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE planillas_medicas_paginas (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT NOT NULL,
+    contenido MEDIUMBLOB NOT NULL,
+    tipo VARCHAR(30) NOT NULL,
+    tamano INT NOT NULL,
+    creada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    KEY idx_planillas_medicas_paginas_usuario (usuario_id, id),
+    CONSTRAINT fk_planillas_medicas_paginas_planilla
+      FOREIGN KEY (usuario_id) REFERENCES planillas_medicas(usuario_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE solicitudes_registro (
