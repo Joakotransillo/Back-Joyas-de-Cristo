@@ -503,6 +503,37 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/usuarios/{id}/restablecer-contrasena': {
+      post: {
+        summary: 'Restablece la contraseña de un integrante (dirección)',
+        description: 'Genera una contraseña temporal para quien se la olvidó. No sirve para la propia: esa se cambia en PATCH /api/auth/me.',
+        tags: ['Contraseñas'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Devuelve { usuario, contrasena_temporal }; la temporal se muestra una sola vez y se cierran las sesiones abiertas' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'No tiene el rol necesario' },
+          404: { description: 'No existe el integrante' },
+          409: { description: 'Es la cuenta propia' }
+        }
+      }
+    },
+    '/api/consejero/conquistadores/{id}/restablecer-contrasena': {
+      post: {
+        summary: 'Restablece la contraseña de un conquistador de su clase (consejero)',
+        tags: ['Contraseñas'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Devuelve { usuario, contrasena_temporal }; la temporal se muestra una sola vez y se cierran las sesiones abiertas' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'No tiene el rol necesario' },
+          404: { description: 'No existe el conquistador o no es de su clase' },
+          409: { description: 'El consejero no tiene una clase a cargo' }
+        }
+      }
+    },
     '/api/director/planillas-medicas': {
       get: {
         summary: 'Conquistadores activos con el estado de su planilla médica',
