@@ -7,8 +7,19 @@ const {
   obtenerMetricas,
   listarUsuarios,
   editarUsuario,
-  darDeBajaUsuario
+  darDeBajaUsuario,
+  eliminarUsuario
 } = require('../controllers/directorController');
+const {
+  listarPlanillas,
+  obtenerPlanilla,
+  agregarPagina,
+  editarPlanilla,
+  verPagina,
+  borrarPagina,
+  borrarPlanilla
+} = require('../controllers/planillaMedicaController');
+const { restablecerPorDireccion } = require('../controllers/contrasenaController');
 
 const router = express.Router();
 
@@ -24,6 +35,21 @@ const soloDireccion = [requireAuth, requireRole('DIRECTOR')];
 router.get('/usuarios', ...soloAdministracion, listarUsuarios);
 router.patch('/usuarios/:id', ...soloDireccion, editarUsuario);
 router.delete('/usuarios/:id', ...soloDireccion, darDeBajaUsuario);
+// Solo para quien ya está dado de baja. No se puede deshacer.
+router.delete('/usuarios/:id/permanente', ...soloDireccion, eliminarUsuario);
+router.post('/usuarios/:id/restablecer-contrasena', ...soloDireccion, restablecerPorDireccion);
 router.patch('/solicitudes/:id/responder', ...soloAdministracion, responderSolicitud);
+
+// Planilla médica (datos de salud de menores): solo la dirección la ve y la carga.
+// Cada página llega como archivo crudo; el límite de 6 MB deja que el controlador
+// responda con su propio mensaje cuando supera el tope real (5 MB).
+const leerArchivo = express.raw({ type: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], limit: '6mb' });
+router.get('/planillas-medicas', ...soloDireccion, listarPlanillas);
+router.get('/planillas-medicas/:usuarioId', ...soloDireccion, obtenerPlanilla);
+router.patch('/planillas-medicas/:usuarioId', ...soloDireccion, editarPlanilla);
+router.delete('/planillas-medicas/:usuarioId', ...soloDireccion, borrarPlanilla);
+router.post('/planillas-medicas/:usuarioId/paginas', ...soloDireccion, leerArchivo, agregarPagina);
+router.get('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccion, verPagina);
+router.delete('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccion, borrarPagina);
 
 module.exports = router;
