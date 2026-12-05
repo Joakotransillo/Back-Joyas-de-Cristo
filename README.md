@@ -13,7 +13,7 @@ API REST para la plataforma web del Club de Conquistadores. Arquitectura en capa
    ```
 
 3. Copiá `.env.example` como `.env` y completá las credenciales de MySQL. Configurá `JWT_SECRET` con un secreto aleatorio de al menos 32 bytes.
-4. En Workbench, abrí y ejecutá `database/init.sql` con `joyas_de_cristo_db` seleccionada como esquema predeterminado. Después abrí y ejecutá `database/seed.sql`.
+4. En Workbench, abrí y ejecutá `database/init.sql` con `joyas_de_cristo_db` seleccionada como esquema predeterminado. Después abrí y ejecutá `database/seed.sql` y `database/especialidades.sql` (las especialidades del manual, con sus requisitos).
 5. Instalá las dependencias con `npm ci` y arrancá la API con `npm run dev`.
 
 `database/init.sql` elimina y recrea las tablas del esquema seleccionado. No lo ejecutes sobre una base con datos que quieras conservar. Estos archivos preparan MySQL desde cero; no copian registros desde una base PostgreSQL existente.

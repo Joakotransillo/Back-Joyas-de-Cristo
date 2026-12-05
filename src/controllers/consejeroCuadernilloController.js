@@ -118,10 +118,12 @@ const obtenerFichaDeConquistador = async (req, res) => {
         [conquistadorId]
       ),
       pool.execute(
-        `SELECT especialidad.id, especialidad.nombre, especialidad.categoria,
+        `SELECT especialidad.id, especialidad.nombre, especialidad.codigo, categoria.nombre AS categoria,
+                categoria.sigla AS categoria_sigla, categoria.color AS categoria_color,
                 eu.fecha_completado, evaluador.nombre_completo AS evaluador_nombre
          FROM especialidades_usuario AS eu
          JOIN especialidades AS especialidad ON especialidad.id = eu.especialidad_id
+         JOIN categorias_especialidad AS categoria ON categoria.id = especialidad.categoria_id
          LEFT JOIN usuarios AS evaluador ON evaluador.id = eu.evaluador_id
          WHERE eu.usuario_id = ?
          ORDER BY eu.fecha_completado DESC, especialidad.nombre`,

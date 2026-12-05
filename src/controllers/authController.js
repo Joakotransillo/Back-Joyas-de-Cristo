@@ -252,9 +252,11 @@ const obtenerPerfil = async (req, res) => {
     }
 
     const [especialidades] = await pool.execute(
-      `SELECT e.id, e.nombre, e.categoria, eu.fecha_completado
+      `SELECT e.id, e.nombre, e.codigo, e.insignia_url, c.nombre AS categoria, c.sigla AS categoria_sigla,
+              c.color AS categoria_color, eu.fecha_completado
        FROM especialidades_usuario eu
        JOIN especialidades e ON e.id = eu.especialidad_id
+       JOIN categorias_especialidad c ON c.id = e.categoria_id
        WHERE eu.usuario_id = ?
        ORDER BY e.nombre`,
       [req.auth.userId]
