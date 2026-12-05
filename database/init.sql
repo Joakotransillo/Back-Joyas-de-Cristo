@@ -50,7 +50,7 @@ CREATE TABLE categorias_especialidad (
     UNIQUE KEY uq_categorias_especialidad_nombre (nombre)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- nivel y anio son el nivel de destreza y el año que figuran en la ficha del manual.
+-- nivel, anio, institucion y nota son los datos que figuran en la ficha del manual.
 CREATE TABLE especialidades (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     nombre VARCHAR(100) NOT NULL,
@@ -58,6 +58,8 @@ CREATE TABLE especialidades (
     categoria_id INT NOT NULL,
     nivel TINYINT NULL,
     anio SMALLINT NULL,
+    institucion VARCHAR(120) NULL,
+    nota TEXT NULL,
     insignia_url VARCHAR(255),
     UNIQUE KEY uq_especialidades_nombre_categoria (nombre, categoria_id),
     UNIQUE KEY uq_especialidades_codigo (codigo),

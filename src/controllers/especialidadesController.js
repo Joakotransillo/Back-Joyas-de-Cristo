@@ -123,7 +123,7 @@ const obtenerEspecialidad = async (req, res) => {
 
   try {
     const [especialidades] = await pool.execute(
-      `SELECT e.id, e.nombre, e.codigo, e.nivel, e.anio, e.insignia_url,
+      `SELECT e.id, e.nombre, e.codigo, e.nivel, e.anio, e.institucion, e.nota, e.insignia_url,
               c.sigla AS categoria_sigla, c.nombre AS categoria_nombre, c.color AS categoria_color,
               eu.fecha_completado
        FROM especialidades AS e
@@ -155,6 +155,8 @@ const obtenerEspecialidad = async (req, res) => {
       codigo: especialidad.codigo,
       nivel: especialidad.nivel,
       anio: especialidad.anio,
+      institucion: especialidad.institucion,
+      nota: especialidad.nota,
       categoria: especialidad.categoria_nombre,
       categoria_sigla: especialidad.categoria_sigla,
       categoria_color: especialidad.categoria_color,

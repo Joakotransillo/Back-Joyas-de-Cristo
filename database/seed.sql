@@ -163,9 +163,10 @@ INSERT IGNORE INTO categorias_especialidad (sigla, nombre, color, orden) VALUES
 ('AR', 'Actividades Recreativas', '#2E7D46', 6),
 ('CS', 'Ciencia y Salud', '#6B46A8', 7),
 ('EN', 'Estudio de la Naturaleza', '#5E6670', 8),
-('HD', 'Habilidades Domésticas', '#E0B11E', 9);
+('HD', 'Habilidades Domésticas', '#E0B11E', 9),
+('ME', 'Maestrías', '#2F2B3A', 10);
 
--- Especialidades de prueba (sin código: el listado oficial se carga aparte).
+-- Especialidades de prueba (sin código): database/especialidades.sql las pasa a su ficha del manual.
 INSERT IGNORE INTO especialidades (nombre, categoria_id, insignia_url)
 SELECT e.nombre, c.id, NULL
 FROM (
