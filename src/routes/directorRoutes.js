@@ -7,7 +7,8 @@ const {
   obtenerMetricas,
   listarUsuarios,
   editarUsuario,
-  darDeBajaUsuario
+  darDeBajaUsuario,
+  eliminarUsuario
 } = require('../controllers/directorController');
 const {
   listarPlanillas,
@@ -34,6 +35,8 @@ const soloDireccion = [requireAuth, requireRole('DIRECTOR')];
 router.get('/usuarios', ...soloAdministracion, listarUsuarios);
 router.patch('/usuarios/:id', ...soloDireccion, editarUsuario);
 router.delete('/usuarios/:id', ...soloDireccion, darDeBajaUsuario);
+// Solo para quien ya está dado de baja. No se puede deshacer.
+router.delete('/usuarios/:id/permanente', ...soloDireccion, eliminarUsuario);
 router.post('/usuarios/:id/restablecer-contrasena', ...soloDireccion, restablecerPorDireccion);
 router.patch('/solicitudes/:id/responder', ...soloAdministracion, responderSolicitud);
 
