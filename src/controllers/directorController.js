@@ -1,16 +1,6 @@
-const crypto = require('crypto');
 const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
-const { hashPassword } = require('../utils/passwordHelper');
-
-// Letras y números fáciles de dictar o copiar: sin 0/O, 1/l/I.
-const ALFABETO = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
-
-/** Contraseña temporal legible, por ejemplo "Joyas-k7Qm-p4Xz". */
-const generarContrasenaTemporal = () => {
-  const bloque = () => Array.from(crypto.randomBytes(4), (byte) => ALFABETO[byte % ALFABETO.length]).join('');
-  return `Joyas-${bloque()}-${bloque()}`;
-};
+const { hashPassword, generarContrasenaTemporal } = require('../utils/passwordHelper');
 
 const crearError = (status, mensaje) => Object.assign(new Error(mensaje), { status });
 

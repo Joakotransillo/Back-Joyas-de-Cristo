@@ -18,6 +18,7 @@ const {
   borrarPagina,
   borrarPlanilla
 } = require('../controllers/planillaMedicaController');
+const { restablecerPorDireccion } = require('../controllers/contrasenaController');
 
 const router = express.Router();
 
@@ -33,6 +34,7 @@ const soloDireccion = [requireAuth, requireRole('DIRECTOR')];
 router.get('/usuarios', ...soloAdministracion, listarUsuarios);
 router.patch('/usuarios/:id', ...soloDireccion, editarUsuario);
 router.delete('/usuarios/:id', ...soloDireccion, darDeBajaUsuario);
+router.post('/usuarios/:id/restablecer-contrasena', ...soloDireccion, restablecerPorDireccion);
 router.patch('/solicitudes/:id/responder', ...soloAdministracion, responderSolicitud);
 
 // Planilla médica (datos de salud de menores): solo la dirección la ve y la carga.
