@@ -280,9 +280,12 @@ CREATE TABLE eventos (
     fecha_fin DATETIME,
     lugar VARCHAR(180),
     unidad_id INT,
+    -- Solo personal: lo ven consejeros y dirección, pero no aparece en el inicio de los chicos.
+    solo_personal TINYINT(1) NOT NULL DEFAULT 0,
     estado ENUM('BORRADOR', 'PUBLICADO', 'CANCELADO') NOT NULL DEFAULT 'PUBLICADO',
     autor_id INT,
     creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    actualizado_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     KEY idx_eventos_estado_fecha (estado, fecha_inicio),
     KEY idx_eventos_unidad_fecha (unidad_id, fecha_inicio),
     CONSTRAINT fk_eventos_unidad

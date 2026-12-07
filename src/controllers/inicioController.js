@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
+const { hoyEnElClub } = require('./eventosController');
 
 const obtenerInicio = async (req, res) => {
   try {
@@ -70,11 +71,13 @@ const obtenerInicio = async (req, res) => {
       `SELECT id, titulo, descripcion, fecha_inicio, fecha_fin, lugar, unidad_id
        FROM eventos
        WHERE estado = 'PUBLICADO'
-         AND fecha_inicio >= CURRENT_TIMESTAMP
+         AND solo_personal = 0
+         AND COALESCE(fecha_fin, fecha_inicio) >= ?
          AND (unidad_id IS NULL OR unidad_id = ?)
        ORDER BY fecha_inicio ASC
        LIMIT 5`,
-      [perfil.unidad_id]
+      // Desde el comienzo del día en la hora del club: la salida de hoy se sigue viendo todo el día.
+      [`${hoyEnElClub()} 00:00:00`, perfil.unidad_id]
     );
 
     let anuncios = [];
