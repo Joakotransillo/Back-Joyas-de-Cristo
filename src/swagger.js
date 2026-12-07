@@ -550,6 +550,73 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/especialidades/{id}': {
+      get: {
+        summary: 'Quiénes del personal tienen aprobada una especialidad',
+        description: 'Los consejeros activos y el propio director, que son a quienes les firma la dirección. El director va primero (es_vos).',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'especialidad y personas: id, nombre_completo, rol, es_vos, foto_version, clase, aprobada, fecha_completado, evaluador_nombre' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'La especialidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/especialidades/evaluar': {
+      post: {
+        summary: 'Aprobar una especialidad a consejeros o al propio director',
+        description: 'Si alguno ya la tenía, conserva su fecha y evaluador. Si alguno no es consejero activo ni el propio director, no se guarda nada.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['especialidad_id', 'usuarios_ids'],
+                properties: {
+                  especialidad_id: { type: 'integer', example: 3 },
+                  usuarios_ids: { type: 'array', items: { type: 'integer' }, example: [1, 4] }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'Aprobadas; devuelve aprobadas y ya_aprobadas' },
+          400: { description: 'Cuerpo inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'La especialidad no existe o alguna persona no la firma la dirección' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/especialidades/{id}/usuarios/{usuarioId}': {
+      delete: {
+        summary: 'Quitar una aprobación de especialidad de un consejero o del director',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'usuarioId', in: 'path', required: true, schema: { type: 'integer' } }
+        ],
+        responses: {
+          200: { description: 'Aprobación quitada' },
+          400: { description: 'Identificadores inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'Esa persona no la tenía aprobada o no la firma la dirección' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/director/planillas-medicas': {
       get: {
         summary: 'Conquistadores activos con el estado de su planilla médica',

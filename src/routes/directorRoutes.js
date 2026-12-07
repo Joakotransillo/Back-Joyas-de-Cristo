@@ -20,6 +20,11 @@ const {
   borrarPlanilla
 } = require('../controllers/planillaMedicaController');
 const { restablecerPorDireccion } = require('../controllers/contrasenaController');
+const {
+  obtenerEspecialidadDelPersonal,
+  evaluarEspecialidadDelPersonal,
+  quitarEspecialidadDelPersonal
+} = require('../controllers/directorEspecialidadesController');
 
 const router = express.Router();
 
@@ -51,5 +56,10 @@ router.delete('/planillas-medicas/:usuarioId', ...soloDireccion, borrarPlanilla)
 router.post('/planillas-medicas/:usuarioId/paginas', ...soloDireccion, leerArchivo, agregarPagina);
 router.get('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccion, verPagina);
 router.delete('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccion, borrarPagina);
+
+// Las especialidades de los consejeros y las propias las firma la dirección.
+router.post('/especialidades/evaluar', ...soloDireccion, evaluarEspecialidadDelPersonal);
+router.get('/especialidades/:id', ...soloDireccion, obtenerEspecialidadDelPersonal);
+router.delete('/especialidades/:id/usuarios/:usuarioId', ...soloDireccion, quitarEspecialidadDelPersonal);
 
 module.exports = router;
