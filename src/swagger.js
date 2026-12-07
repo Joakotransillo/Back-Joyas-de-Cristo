@@ -150,7 +150,7 @@ const swaggerDocument = {
     '/api/usuarios/{id}/foto': {
       get: {
         summary: 'Ver la foto de perfil de un integrante',
-        description: 'La ven la persona misma, dirección, secretaría y los consejeros de su clase o de su unidad. Sin permiso responde 404, igual que sin foto.',
+        description: 'La ven la persona misma, dirección, el secretario y los consejeros de su clase o de su unidad. Sin permiso responde 404, igual que sin foto.',
         tags: ['Autenticación'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
@@ -503,6 +503,41 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/usuarios/{id}': {
+      patch: {
+        summary: 'Editar un integrante o nombrarlo secretario (dirección)',
+        description: 'Cambia rol, unidad, clase o estado, o da y saca el permiso de secretario. El permiso lo tiene un solo consejero activo: al dárselo a uno se le saca al anterior (se informa en secretario_anterior), y se pierde al dejar de ser consejero o al darse de baja.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  rol: { type: 'string', enum: ['CONQUISTADOR', 'CONSEJERO', 'DIRECTOR'] },
+                  unidad_id: { type: 'integer', nullable: true },
+                  clase_id: { type: 'integer', nullable: true },
+                  estado: { type: 'string', enum: ['ACTIVO', 'INACTIVO'] },
+                  es_secretario: { type: 'boolean' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'usuario (con es_secretario) y secretario_anterior (o null)' },
+          400: { description: 'Datos inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El usuario no existe' },
+          409: { description: 'Cambiarse el propio rol o darse de baja, o nombrar secretario a quien no es consejero activo' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/director/usuarios/{id}/permanente': {
       delete: {
         summary: 'Elimina para siempre a un integrante dado de baja (dirección)',
@@ -726,7 +761,7 @@ const swaggerDocument = {
           200: { description: 'saldo, periodo { mes, ingresos, egresos }, meses, categorias y movimientos' },
           400: { description: 'Mes inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'Solo la dirección y el secretario' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -758,7 +793,7 @@ const swaggerDocument = {
           201: { description: 'Movimiento cargado' },
           400: { description: 'Datos inválidos' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'Solo la dirección y el secretario' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -791,7 +826,7 @@ const swaggerDocument = {
           200: { description: 'Movimiento actualizado' },
           400: { description: 'Datos inválidos o sin cambios' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'Solo la dirección y el secretario' },
           404: { description: 'El movimiento no existe' },
           500: { description: 'Error interno del servidor' }
         }
@@ -805,7 +840,7 @@ const swaggerDocument = {
           200: { description: 'Movimiento borrado' },
           400: { description: 'Identificador inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'Solo la dirección y el secretario' },
           404: { description: 'El movimiento no existe' },
           500: { description: 'Error interno del servidor' }
         }
@@ -814,13 +849,13 @@ const swaggerDocument = {
     '/api/director/planillas-medicas': {
       get: {
         summary: 'Conquistadores activos con el estado de su planilla médica',
-        description: 'Solo dirección. planilla es null si no tiene; vencida indica que tiene más de dias_vigencia días.',
+        description: 'Dirección y secretario. planilla es null si no tiene; vencida indica que tiene más de dias_vigencia días.',
         tags: ['Planilla médica'],
         security: [{ bearerAuth: [] }],
         responses: {
           200: { description: 'Lista de conquistadores con { fecha, vencida, paginas, actualizada_en } o null' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'Solo la dirección puede ver las planillas médicas' }
+          403: { description: 'Solo la dirección y el secretario' }
         }
       }
     },
@@ -832,7 +867,7 @@ const swaggerDocument = {
         security: [{ bearerAuth: [] }],
         responses: {
           200: { description: 'El conquistador y su planilla (fecha, vencida, subida_por, paginas) o null' },
-          403: { description: 'Solo dirección' },
+          403: { description: 'Solo la dirección y el secretario' },
           404: { description: 'No existe el conquistador' }
         }
       },

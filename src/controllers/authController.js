@@ -158,7 +158,7 @@ const login = async (req, res) => {
   try {
     // Buscar solo los datos necesarios para autenticar y responder.
     const [usuarios] = await pool.execute(
-      `SELECT id, nombre_completo, email, password_hash, rol, unidad_id, clase_actual_id, estado
+      `SELECT id, nombre_completo, email, password_hash, rol, es_secretario, unidad_id, clase_actual_id, estado
        FROM usuarios
        WHERE email = ?`,
       [emailLimpio]
@@ -214,6 +214,7 @@ const login = async (req, res) => {
         nombre_completo: usuario.nombre_completo,
         email: usuario.email,
         rol: usuario.rol,
+        es_secretario: usuario.rol === 'CONSEJERO' && Number(usuario.es_secretario) === 1,
         unidad_id: usuario.unidad_id,
         clase_actual_id: usuario.clase_actual_id
       }
@@ -233,6 +234,7 @@ const obtenerPerfil = async (req, res) => {
         u.email,
         u.fecha_nacimiento,
         u.rol,
+        u.es_secretario,
          u.unidad_id,
          un.nombre AS unidad_nombre,
          u.clase_actual_id,
@@ -270,6 +272,8 @@ const obtenerPerfil = async (req, res) => {
         email: perfil.email,
         fecha_nacimiento: perfil.fecha_nacimiento,
         rol: perfil.rol,
+        // Consejero con permiso de secretario: suma planillas, tesorería, solicitudes, usuarios y resumen.
+        es_secretario: perfil.rol === 'CONSEJERO' && Number(perfil.es_secretario) === 1,
         unidad_id: perfil.unidad_id,
         unidad: perfil.unidad_id === null
           ? null

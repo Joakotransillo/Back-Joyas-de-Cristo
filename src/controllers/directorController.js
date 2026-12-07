@@ -329,7 +329,8 @@ const obtenerMetricas = async (req, res) => {
   }
 };
 
-const ROLES = ['CONQUISTADOR', 'CONSEJERO', 'SECRETARIA', 'DIRECTOR'];
+// La secretaría ya no es un rol: es un permiso que se le da a un consejero (es_secretario).
+const ROLES = ['CONQUISTADOR', 'CONSEJERO', 'DIRECTOR'];
 const ESTADOS = ['ACTIVO', 'INACTIVO'];
 
 const usuarioPublico = (fila) => ({
@@ -338,6 +339,7 @@ const usuarioPublico = (fila) => ({
   email: fila.email,
   fecha_nacimiento: fila.fecha_nacimiento,
   rol: fila.rol,
+  es_secretario: fila.rol === 'CONSEJERO' && Number(fila.es_secretario) === 1,
   estado: fila.estado,
   foto_version: fotoVersion(fila),
   unidad: fila.unidad_id === null ? null : { id: fila.unidad_id, nombre: fila.unidad_nombre },
@@ -345,7 +347,7 @@ const usuarioPublico = (fila) => ({
 });
 
 const CONSULTA_USUARIOS = `
-  SELECT u.id, u.nombre_completo, u.email, u.fecha_nacimiento, u.rol, u.estado,
+  SELECT u.id, u.nombre_completo, u.email, u.fecha_nacimiento, u.rol, u.es_secretario, u.estado,
     un.id AS unidad_id, un.nombre AS unidad_nombre,
     cl.id AS clase_id, cl.nombre AS clase_nombre, cl.color_insignia,
     ${FOTO_VERSION_SQL}
@@ -362,7 +364,7 @@ const listarUsuarios = async (req, res) => {
   try {
     const [filas] = await pool.execute(
       `${CONSULTA_USUARIOS}
-       ORDER BY FIELD(u.rol, 'DIRECTOR', 'SECRETARIA', 'CONSEJERO', 'CONQUISTADOR'), u.nombre_completo, u.id`
+       ORDER BY FIELD(u.rol, 'DIRECTOR', 'CONSEJERO', 'CONQUISTADOR'), u.es_secretario DESC, u.nombre_completo, u.id`
     );
     return res.json({ usuarios: filas.map(usuarioPublico) });
   } catch (error) {
@@ -373,8 +375,10 @@ const listarUsuarios = async (req, res) => {
 
 /**
  * PATCH /api/director/usuarios/:id
- * Body (todos opcionales): { rol, unidad_id, clase_id, estado }
- * Cambia el rol, la unidad, la clase o el estado de un integrante.
+ * Body (todos opcionales): { rol, unidad_id, clase_id, estado, es_secretario }
+ * Cambia el rol, la unidad, la clase o el estado de un integrante, o le da o le saca el permiso
+ * de secretario. Ese permiso lo tiene un solo consejero activo: al dárselo a uno se le saca al anterior,
+ * y se pierde al dejar de ser consejero o al darse de baja.
  * No permite cambiarse el propio rol ni darse de baja, para no quedar afuera.
  * Al pasar a INACTIVO se cierran sus sesiones abiertas.
  */
@@ -384,9 +388,12 @@ const editarUsuario = async (req, res) => {
     return res.status(400).json({ mensaje: 'El identificador del usuario no es válido' });
   }
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
-  const permitidos = ['rol', 'unidad_id', 'clase_id', 'estado'];
+  const permitidos = ['rol', 'unidad_id', 'clase_id', 'estado', 'es_secretario'];
   if (Object.keys(body).length === 0 || Object.keys(body).some((campo) => !permitidos.includes(campo))) {
-    return res.status(400).json({ mensaje: 'Indicá qué cambiar: rol, unidad_id, clase_id o estado' });
+    return res.status(400).json({ mensaje: 'Indicá qué cambiar: rol, unidad_id, clase_id, estado o es_secretario' });
+  }
+  if (body.es_secretario !== undefined && typeof body.es_secretario !== 'boolean') {
+    return res.status(400).json({ mensaje: 'es_secretario tiene que ser true o false' });
   }
   if (body.rol !== undefined && !ROLES.includes(body.rol)) {
     return res.status(400).json({ mensaje: 'El rol no es válido' });
@@ -412,8 +419,14 @@ const editarUsuario = async (req, res) => {
     await conexion.beginTransaction();
     transaccion = true;
 
-    const [usuarios] = await conexion.execute('SELECT id FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
+    const [usuarios] = await conexion.execute('SELECT id, rol, estado, es_secretario FROM usuarios WHERE id = ? FOR UPDATE', [usuarioId]);
     if (usuarios.length === 0) throw crearError(404, 'No encontramos ese usuario');
+    const rolFinal = body.rol ?? usuarios[0].rol;
+    const estadoFinal = body.estado ?? usuarios[0].estado;
+    const sigueSiendoConsejeroActivo = rolFinal === 'CONSEJERO' && estadoFinal === 'ACTIVO';
+    if (body.es_secretario === true && !sigueSiendoConsejeroActivo) {
+      throw crearError(409, 'Solo un consejero activo puede ser secretario');
+    }
 
     if (unidadId) {
       const [unidades] = await conexion.execute('SELECT id FROM unidades WHERE id = ?', [unidadId]);
@@ -430,6 +443,22 @@ const editarUsuario = async (req, res) => {
     if (unidadId !== undefined) { cambios.push('unidad_id = ?'); valores.push(unidadId); }
     if (claseId !== undefined) { cambios.push('clase_actual_id = ?'); valores.push(claseId); }
     if (body.estado !== undefined) { cambios.push('estado = ?'); valores.push(body.estado); }
+    // El permiso de secretario se pierde al dejar de ser consejero activo.
+    const esSecretarioFinal = sigueSiendoConsejeroActivo && (body.es_secretario ?? Number(usuarios[0].es_secretario) === 1);
+    cambios.push('es_secretario = ?');
+    valores.push(esSecretarioFinal ? 1 : 0);
+    let secretarioAnterior = null;
+    if (body.es_secretario === true) {
+      // Uno solo a la vez: al nombrar a uno, el anterior deja de serlo.
+      const [anteriores] = await conexion.execute(
+        'SELECT id, nombre_completo FROM usuarios WHERE es_secretario = 1 AND id <> ? FOR UPDATE',
+        [usuarioId]
+      );
+      if (anteriores.length > 0) {
+        secretarioAnterior = { id: anteriores[0].id, nombre_completo: anteriores[0].nombre_completo };
+        await conexion.execute('UPDATE usuarios SET es_secretario = 0 WHERE es_secretario = 1 AND id <> ?', [usuarioId]);
+      }
+    }
     await conexion.execute(`UPDATE usuarios SET ${cambios.join(', ')} WHERE id = ?`, [...valores, usuarioId]);
 
     if (body.estado === 'INACTIVO') {
@@ -442,7 +471,7 @@ const editarUsuario = async (req, res) => {
     const [actualizado] = await conexion.execute(`${CONSULTA_USUARIOS} WHERE u.id = ?`, [usuarioId]);
     await conexion.commit();
     transaccion = false;
-    return res.json({ mensaje: 'Usuario actualizado', usuario: usuarioPublico(actualizado[0]) });
+    return res.json({ mensaje: 'Usuario actualizado', usuario: usuarioPublico(actualizado[0]), secretario_anterior: secretarioAnterior });
   } catch (error) {
     if (conexion && transaccion) await conexion.rollback().catch(() => {});
     if (error.status) return res.status(error.status).json({ mensaje: error.message });

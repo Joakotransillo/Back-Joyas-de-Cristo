@@ -4,7 +4,6 @@ const pool = require('../config/db');
 const ROLES_VALIDOS = new Set([
   'DIRECTOR',
   'CONSEJERO',
-  'SECRETARIA',
   'CONQUISTADOR'
 ]);
 
@@ -35,7 +34,7 @@ const requireAuth = async (req, res, next) => {
 
   try {
     const [sessions] = await pool.execute(
-      `SELECT u.rol
+      `SELECT u.rol, u.es_secretario
        FROM sesiones s
        JOIN usuarios u ON u.id = s.usuario_id
        WHERE s.jti = ?
@@ -53,7 +52,9 @@ const requireAuth = async (req, res, next) => {
     req.auth = {
       userId: claims.id,
       jti: claims.jti,
-      rol: sessions[0].rol
+      rol: sessions[0].rol,
+      // El secretario es un consejero con permiso; se lee de la base, así el cambio vale al instante.
+      esSecretario: sessions[0].rol === 'CONSEJERO' && Number(sessions[0].es_secretario) === 1
     };
 
     return next();
@@ -85,7 +86,22 @@ const requireRole = (...rolesPermitidos) => {
   };
 };
 
-// Mantiene requireAuth como exportación principal y permite importar requireRole por nombre.
+/**
+ * Lo que comparten la dirección y el secretario (planillas médicas, tesorería, solicitudes,
+ * usuarios y resumen del club). Va después de requireAuth.
+ */
+const requireDireccionOSecretario = (req, res, next) => {
+  if (!req.auth) {
+    return res.status(401).json({ mensaje: 'Se requiere autenticación para acceder a este recurso' });
+  }
+  if (req.auth.rol !== 'DIRECTOR' && !req.auth.esSecretario) {
+    return res.status(403).json({ mensaje: 'Solo la dirección y el secretario pueden acceder a esto' });
+  }
+  return next();
+};
+
+// Mantiene requireAuth como exportación principal y permite importar los demás por nombre.
 module.exports = requireAuth;
 module.exports.requireAuth = requireAuth;
 module.exports.requireRole = requireRole;
+module.exports.requireDireccionOSecretario = requireDireccionOSecretario;

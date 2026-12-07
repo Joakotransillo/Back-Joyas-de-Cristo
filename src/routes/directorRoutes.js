@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireAuth, requireRole } = require('../middlewares/authMiddleware');
+const { requireAuth, requireRole, requireDireccionOSecretario } = require('../middlewares/authMiddleware');
 const {
   listarSolicitudes,
   obtenerCatalogo,
@@ -35,14 +35,15 @@ const { crearEvento, editarEvento, borrarEvento } = require('../controllers/even
 
 const router = express.Router();
 
-// La bandeja de solicitudes la manejan la dirección y la secretaría.
-const soloAdministracion = [requireAuth, requireRole('DIRECTOR', 'SECRETARIA')];
+// Lo que comparten la dirección y el secretario (un consejero con ese permiso):
+// solicitudes, resumen, ver usuarios, planillas médicas y tesorería.
+const soloAdministracion = [requireAuth, requireDireccionOSecretario];
 
 router.get('/solicitudes', ...soloAdministracion, listarSolicitudes);
 router.get('/catalogo', ...soloAdministracion, obtenerCatalogo);
 router.get('/metricas', ...soloAdministracion, obtenerMetricas);
 
-// Ver usuarios: dirección y secretaría. Cambiar roles o dar de baja: solo dirección.
+// Ver usuarios: dirección y secretario. Cambiar roles, dar de baja o nombrar secretario: solo dirección.
 const soloDireccion = [requireAuth, requireRole('DIRECTOR')];
 router.get('/usuarios', ...soloAdministracion, listarUsuarios);
 router.patch('/usuarios/:id', ...soloDireccion, editarUsuario);
@@ -52,28 +53,28 @@ router.delete('/usuarios/:id/permanente', ...soloDireccion, eliminarUsuario);
 router.post('/usuarios/:id/restablecer-contrasena', ...soloDireccion, restablecerPorDireccion);
 router.patch('/solicitudes/:id/responder', ...soloAdministracion, responderSolicitud);
 
-// Planilla médica (datos de salud de menores): solo la dirección la ve y la carga.
+// Planilla médica (datos de salud de menores): la ven y la cargan la dirección y el secretario.
 // Cada página llega como archivo crudo; el límite de 6 MB deja que el controlador
 // responda con su propio mensaje cuando supera el tope real (5 MB).
 const leerArchivo = express.raw({ type: ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'], limit: '6mb' });
-router.get('/planillas-medicas', ...soloDireccion, listarPlanillas);
-router.get('/planillas-medicas/:usuarioId', ...soloDireccion, obtenerPlanilla);
-router.patch('/planillas-medicas/:usuarioId', ...soloDireccion, editarPlanilla);
-router.delete('/planillas-medicas/:usuarioId', ...soloDireccion, borrarPlanilla);
-router.post('/planillas-medicas/:usuarioId/paginas', ...soloDireccion, leerArchivo, agregarPagina);
-router.get('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccion, verPagina);
-router.delete('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccion, borrarPagina);
+router.get('/planillas-medicas', ...soloAdministracion, listarPlanillas);
+router.get('/planillas-medicas/:usuarioId', ...soloAdministracion, obtenerPlanilla);
+router.patch('/planillas-medicas/:usuarioId', ...soloAdministracion, editarPlanilla);
+router.delete('/planillas-medicas/:usuarioId', ...soloAdministracion, borrarPlanilla);
+router.post('/planillas-medicas/:usuarioId/paginas', ...soloAdministracion, leerArchivo, agregarPagina);
+router.get('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloAdministracion, verPagina);
+router.delete('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloAdministracion, borrarPagina);
 
 // Las especialidades de los consejeros y las propias las firma la dirección.
 router.post('/especialidades/evaluar', ...soloDireccion, evaluarEspecialidadDelPersonal);
 router.get('/especialidades/:id', ...soloDireccion, obtenerEspecialidadDelPersonal);
 router.delete('/especialidades/:id/usuarios/:usuarioId', ...soloDireccion, quitarEspecialidadDelPersonal);
 
-// Tesorería: la plata del club, con sus ingresos y gastos. Solo la dirección.
-router.get('/tesoreria', ...soloDireccion, obtenerTesoreria);
-router.post('/tesoreria/movimientos', ...soloDireccion, crearMovimiento);
-router.patch('/tesoreria/movimientos/:id', ...soloDireccion, editarMovimiento);
-router.delete('/tesoreria/movimientos/:id', ...soloDireccion, borrarMovimiento);
+// Tesorería: la plata del club, con sus ingresos y gastos. Dirección y secretario.
+router.get('/tesoreria', ...soloAdministracion, obtenerTesoreria);
+router.post('/tesoreria/movimientos', ...soloAdministracion, crearMovimiento);
+router.patch('/tesoreria/movimientos/:id', ...soloAdministracion, editarMovimiento);
+router.delete('/tesoreria/movimientos/:id', ...soloAdministracion, borrarMovimiento);
 
 // Eventos del club: los carga la dirección; el calendario está en /api/eventos.
 router.post('/eventos', ...soloDireccion, crearEvento);
