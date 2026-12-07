@@ -19,8 +19,35 @@ const usuariosRoutes = require('./routes/usuariosRoutes');
 const eventosRoutes = require('./routes/eventosRoutes');
 
 const app = express();
-app.use(cors());
+// En producción el servidor está detrás del proxy del hosting (para leer bien la IP de quien pide).
+if (process.env.NODE_ENV === 'production') app.set('trust proxy', 1);
+
+// CORS: solo las páginas de CORS_ORIGINS (separadas por coma) pueden usar la API desde el navegador.
+// Sin CORS_ORIGINS: en desarrollo se acepta el front local; en producción, ninguna.
+const origenesPermitidos = (process.env.CORS_ORIGINS || '')
+  .split(',')
+  .map((origen) => origen.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+if (origenesPermitidos.length === 0) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('⚠️  Falta CORS_ORIGINS: el front no va a poder usar la API.');
+  } else {
+    origenesPermitidos.push('http://localhost:5173', 'http://127.0.0.1:5173');
+  }
+}
+app.use(cors({ origin: origenesPermitidos }));
 app.use(express.json());
+
+// Chequeo de salud para el hosting: responde 200 si la API y la base andan.
+app.get('/api/salud', async (req, res) => {
+  try {
+    await db.query('SELECT 1');
+    return res.json({ estado: 'ok' });
+  } catch (error) {
+    console.error('Chequeo de salud: la base no responde:', error.message);
+    return res.status(503).json({ estado: 'sin base' });
+  }
+});
 
 // Documentación
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
