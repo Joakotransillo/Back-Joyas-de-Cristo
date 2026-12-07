@@ -505,8 +505,8 @@ const swaggerDocument = {
     },
     '/api/director/usuarios/{id}': {
       patch: {
-        summary: 'Editar un integrante o nombrarlo secretario (dirección)',
-        description: 'Cambia rol, unidad, clase o estado, o da y saca el permiso de secretario. El permiso lo tiene un solo consejero activo: al dárselo a uno se le saca al anterior (se informa en secretario_anterior), y se pierde al dejar de ser consejero o al darse de baja.',
+        summary: 'Editar un integrante o nombrarlo secretario o tesorero (dirección)',
+        description: 'Cambia rol, unidad, clase o estado, o da y saca los permisos de secretario y de tesorero. Cada permiso lo tiene un solo consejero activo: al dárselo a uno se le saca al anterior (se informa en secretario_anterior o tesorero_anterior), y se pierde al dejar de ser consejero o al darse de baja.',
         tags: ['Director'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
@@ -521,19 +521,20 @@ const swaggerDocument = {
                   unidad_id: { type: 'integer', nullable: true },
                   clase_id: { type: 'integer', nullable: true },
                   estado: { type: 'string', enum: ['ACTIVO', 'INACTIVO'] },
-                  es_secretario: { type: 'boolean' }
+                  es_secretario: { type: 'boolean' },
+                  es_tesorero: { type: 'boolean' }
                 }
               }
             }
           }
         },
         responses: {
-          200: { description: 'usuario (con es_secretario) y secretario_anterior (o null)' },
+          200: { description: 'usuario (con es_secretario y es_tesorero), y secretario_anterior o tesorero_anterior si cambió de mano' },
           400: { description: 'Datos inválidos' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'Solo la dirección' },
           404: { description: 'El usuario no existe' },
-          409: { description: 'Cambiarse el propio rol o darse de baja, o nombrar secretario a quien no es consejero activo' },
+          409: { description: 'Cambiarse el propio rol o darse de baja, o nombrar secretario o tesorero a quien no es consejero activo' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -753,15 +754,15 @@ const swaggerDocument = {
     '/api/director/tesoreria': {
       get: {
         summary: 'Tesorería del club: saldo y movimientos',
-        description: 'Saldo total, meses con movimientos (con ingresos y egresos), categorías usadas y los movimientos del mes pedido (o todos), del más nuevo al más viejo, cada uno con saldo_despues.',
+        description: 'La ven la dirección y el tesorero. tesorero es el consejero con ese permiso (o null) y puede_cargar dice si quien pide puede cargar. Saldo total, meses con movimientos (con ingresos y egresos), categorías usadas y los movimientos del mes pedido (o todos), del más nuevo al más viejo, cada uno con saldo_despues.',
         tags: ['Director'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'mes', in: 'query', required: false, schema: { type: 'string', example: '2026-12' }, description: 'AAAA-MM para ver solo ese mes' }],
         responses: {
-          200: { description: 'saldo, periodo { mes, ingresos, egresos }, meses, categorias y movimientos' },
+          200: { description: 'saldo, tesorero, puede_cargar, periodo { mes, ingresos, egresos }, meses, categorias y movimientos' },
           400: { description: 'Mes inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'Solo la dirección y el secretario' },
+          403: { description: 'Solo la dirección y el tesorero' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -793,7 +794,7 @@ const swaggerDocument = {
           201: { description: 'Movimiento cargado' },
           400: { description: 'Datos inválidos' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'Solo la dirección y el secretario' },
+          403: { description: 'Solo el tesorero (la dirección, solo si no hay tesorero)' },
           500: { description: 'Error interno del servidor' }
         }
       }
@@ -826,7 +827,7 @@ const swaggerDocument = {
           200: { description: 'Movimiento actualizado' },
           400: { description: 'Datos inválidos o sin cambios' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'Solo la dirección y el secretario' },
+          403: { description: 'Solo el tesorero (la dirección, solo si no hay tesorero)' },
           404: { description: 'El movimiento no existe' },
           500: { description: 'Error interno del servidor' }
         }
@@ -840,7 +841,7 @@ const swaggerDocument = {
           200: { description: 'Movimiento borrado' },
           400: { description: 'Identificador inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'Solo la dirección y el secretario' },
+          403: { description: 'Solo el tesorero (la dirección, solo si no hay tesorero)' },
           404: { description: 'El movimiento no existe' },
           500: { description: 'Error interno del servidor' }
         }

@@ -34,7 +34,7 @@ const requireAuth = async (req, res, next) => {
 
   try {
     const [sessions] = await pool.execute(
-      `SELECT u.rol, u.es_secretario
+      `SELECT u.rol, u.es_secretario, u.es_tesorero
        FROM sesiones s
        JOIN usuarios u ON u.id = s.usuario_id
        WHERE s.jti = ?
@@ -54,7 +54,8 @@ const requireAuth = async (req, res, next) => {
       jti: claims.jti,
       rol: sessions[0].rol,
       // El secretario es un consejero con permiso; se lee de la base, así el cambio vale al instante.
-      esSecretario: sessions[0].rol === 'CONSEJERO' && Number(sessions[0].es_secretario) === 1
+      esSecretario: sessions[0].rol === 'CONSEJERO' && Number(sessions[0].es_secretario) === 1,
+      esTesorero: sessions[0].rol === 'CONSEJERO' && Number(sessions[0].es_tesorero) === 1
     };
 
     return next();
@@ -87,8 +88,8 @@ const requireRole = (...rolesPermitidos) => {
 };
 
 /**
- * Lo que comparten la dirección y el secretario (planillas médicas, tesorería, solicitudes,
- * usuarios y resumen del club). Va después de requireAuth.
+ * Lo que comparten la dirección y el secretario (planillas médicas, solicitudes, usuarios y
+ * resumen del club). Va después de requireAuth. La tesorería tiene sus propios permisos.
  */
 const requireDireccionOSecretario = (req, res, next) => {
   if (!req.auth) {

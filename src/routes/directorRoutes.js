@@ -29,14 +29,16 @@ const {
   obtenerTesoreria,
   crearMovimiento,
   editarMovimiento,
-  borrarMovimiento
+  borrarMovimiento,
+  requireVerTesoreria,
+  requireCargarTesoreria
 } = require('../controllers/tesoreriaController');
 const { crearEvento, editarEvento, borrarEvento } = require('../controllers/eventosController');
 
 const router = express.Router();
 
 // Lo que comparten la dirección y el secretario (un consejero con ese permiso):
-// solicitudes, resumen, ver usuarios, planillas médicas y tesorería.
+// solicitudes, resumen, ver usuarios y planillas médicas.
 const soloAdministracion = [requireAuth, requireDireccionOSecretario];
 
 router.get('/solicitudes', ...soloAdministracion, listarSolicitudes);
@@ -70,11 +72,14 @@ router.post('/especialidades/evaluar', ...soloDireccion, evaluarEspecialidadDelP
 router.get('/especialidades/:id', ...soloDireccion, obtenerEspecialidadDelPersonal);
 router.delete('/especialidades/:id/usuarios/:usuarioId', ...soloDireccion, quitarEspecialidadDelPersonal);
 
-// Tesorería: la plata del club, con sus ingresos y gastos. Dirección y secretario.
-router.get('/tesoreria', ...soloAdministracion, obtenerTesoreria);
-router.post('/tesoreria/movimientos', ...soloAdministracion, crearMovimiento);
-router.patch('/tesoreria/movimientos/:id', ...soloAdministracion, editarMovimiento);
-router.delete('/tesoreria/movimientos/:id', ...soloAdministracion, borrarMovimiento);
+// Tesorería: la plata del club. La carga el tesorero (un consejero con ese permiso);
+// la dirección la ve siempre y la carga solo mientras no haya tesorero.
+const verTesoreria = [requireAuth, requireVerTesoreria];
+const cargarTesoreria = [requireAuth, requireCargarTesoreria];
+router.get('/tesoreria', ...verTesoreria, obtenerTesoreria);
+router.post('/tesoreria/movimientos', ...cargarTesoreria, crearMovimiento);
+router.patch('/tesoreria/movimientos/:id', ...cargarTesoreria, editarMovimiento);
+router.delete('/tesoreria/movimientos/:id', ...cargarTesoreria, borrarMovimiento);
 
 // Eventos del club: los carga la dirección; el calendario está en /api/eventos.
 router.post('/eventos', ...soloDireccion, crearEvento);
