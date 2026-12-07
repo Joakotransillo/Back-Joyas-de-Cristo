@@ -1,6 +1,6 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
   solicitudes_registro, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -139,6 +139,23 @@ CREATE TABLE planillas_medicas_paginas (
     KEY idx_planillas_medicas_paginas_usuario (usuario_id, id),
     CONSTRAINT fk_planillas_medicas_paginas_planilla
       FOREIGN KEY (usuario_id) REFERENCES planillas_medicas(usuario_id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Tesorería del club: ingresos y gastos; el saldo es la suma (ver migrations/012_tesoreria.sql).
+CREATE TABLE movimientos_caja (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    tipo ENUM('INGRESO', 'EGRESO') NOT NULL,
+    monto DECIMAL(12, 2) NOT NULL,
+    concepto VARCHAR(160) NOT NULL,
+    categoria VARCHAR(40) NULL,
+    fecha DATE NOT NULL,
+    cargado_por INT NULL,
+    creado_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    actualizado_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    KEY idx_movimientos_caja_fecha (fecha, id),
+    CONSTRAINT chk_movimientos_caja_monto CHECK (monto > 0),
+    CONSTRAINT fk_movimientos_caja_cargado_por
+      FOREIGN KEY (cargado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE solicitudes_registro (

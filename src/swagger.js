@@ -617,6 +617,102 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/tesoreria': {
+      get: {
+        summary: 'Tesorería del club: saldo y movimientos',
+        description: 'Saldo total, meses con movimientos (con ingresos y egresos), categorías usadas y los movimientos del mes pedido (o todos), del más nuevo al más viejo, cada uno con saldo_despues.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'mes', in: 'query', required: false, schema: { type: 'string', example: '2026-12' }, description: 'AAAA-MM para ver solo ese mes' }],
+        responses: {
+          200: { description: 'saldo, periodo { mes, ingresos, egresos }, meses, categorias y movimientos' },
+          400: { description: 'Mes inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/tesoreria/movimientos': {
+      post: {
+        summary: 'Cargar un ingreso o un gasto',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  tipo: { type: 'string', enum: ['INGRESO', 'EGRESO'] },
+                  monto: { type: 'number', example: 1500.5, description: 'Mayor a cero, hasta dos decimales (también como texto)' },
+                  concepto: { type: 'string', maxLength: 160, example: 'Cuotas de diciembre' },
+                  categoria: { type: 'string', nullable: true, maxLength: 40, example: 'Cuotas' },
+                  fecha: { type: 'string', format: 'date', example: '2026-12-06', description: 'No puede ser futura' }
+                },
+                required: ['tipo', 'monto', 'concepto', 'fecha']
+              }
+            }
+          }
+        },
+        responses: {
+          201: { description: 'Movimiento cargado' },
+          400: { description: 'Datos inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/tesoreria/movimientos/{id}': {
+      patch: {
+        summary: 'Corregir un movimiento',
+        description: 'Se mandan solo los campos que cambian.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  tipo: { type: 'string', enum: ['INGRESO', 'EGRESO'] },
+                  monto: { type: 'number', example: 1500.5, description: 'Mayor a cero, hasta dos decimales (también como texto)' },
+                  concepto: { type: 'string', maxLength: 160, example: 'Cuotas de diciembre' },
+                  categoria: { type: 'string', nullable: true, maxLength: 40, example: 'Cuotas' },
+                  fecha: { type: 'string', format: 'date', example: '2026-12-06', description: 'No puede ser futura' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'Movimiento actualizado' },
+          400: { description: 'Datos inválidos o sin cambios' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'El movimiento no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      delete: {
+        summary: 'Borrar un movimiento',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Movimiento borrado' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'El movimiento no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/director/planillas-medicas': {
       get: {
         summary: 'Conquistadores activos con el estado de su planilla médica',

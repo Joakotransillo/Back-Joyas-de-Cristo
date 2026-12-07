@@ -25,6 +25,12 @@ const {
   evaluarEspecialidadDelPersonal,
   quitarEspecialidadDelPersonal
 } = require('../controllers/directorEspecialidadesController');
+const {
+  obtenerTesoreria,
+  crearMovimiento,
+  editarMovimiento,
+  borrarMovimiento
+} = require('../controllers/tesoreriaController');
 
 const router = express.Router();
 
@@ -61,5 +67,11 @@ router.delete('/planillas-medicas/:usuarioId/paginas/:paginaId', ...soloDireccio
 router.post('/especialidades/evaluar', ...soloDireccion, evaluarEspecialidadDelPersonal);
 router.get('/especialidades/:id', ...soloDireccion, obtenerEspecialidadDelPersonal);
 router.delete('/especialidades/:id/usuarios/:usuarioId', ...soloDireccion, quitarEspecialidadDelPersonal);
+
+// Tesorería: la plata del club, con sus ingresos y gastos. Solo la dirección.
+router.get('/tesoreria', ...soloDireccion, obtenerTesoreria);
+router.post('/tesoreria/movimientos', ...soloDireccion, crearMovimiento);
+router.patch('/tesoreria/movimientos/:id', ...soloDireccion, editarMovimiento);
+router.delete('/tesoreria/movimientos/:id', ...soloDireccion, borrarMovimiento);
 
 module.exports = router;
