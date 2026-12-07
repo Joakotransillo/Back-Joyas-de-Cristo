@@ -1,7 +1,8 @@
 const pool = require('../config/db');
 
 // Tesorería del club: cada ingreso o gasto es un movimiento y el saldo es la suma.
-// Solo la dirección la ve y la maneja. Los montos viajan como número con hasta dos decimales.
+// La carga el tesorero (un consejero con ese permiso). La dirección la ve siempre, y la carga
+// solo mientras no haya tesorero. Los montos viajan como número con hasta dos decimales.
 
 const TIPOS = new Set(['INGRESO', 'EGRESO']);
 const MONTO_MAXIMO = 9999999999.99;
@@ -117,6 +118,41 @@ const formatear = (fila) => ({
   actualizado_en: fila.actualizado_en
 });
 
+/** El tesorero activo, o null si no hay. */
+const tesoreroActual = async () => {
+  const [filas] = await pool.execute(
+    "SELECT id, nombre_completo FROM usuarios WHERE es_tesorero = 1 AND rol = 'CONSEJERO' AND estado = 'ACTIVO' LIMIT 1"
+  );
+  return filas[0] || null;
+};
+
+/** Ver la tesorería: la dirección y el tesorero. Va después de requireAuth. */
+const requireVerTesoreria = (req, res, next) => {
+  if (req.auth?.rol === 'DIRECTOR' || req.auth?.esTesorero) return next();
+  return res.status(403).json({ mensaje: 'Solo la dirección y el tesorero pueden ver la tesorería' });
+};
+
+/** Cargar, corregir o borrar: el tesorero; la dirección solo mientras no haya tesorero. */
+const puedeCargar = async (auth) => {
+  if (auth?.esTesorero) return true;
+  if (auth?.rol !== 'DIRECTOR') return false;
+  return (await tesoreroActual()) === null;
+};
+
+const requireCargarTesoreria = async (req, res, next) => {
+  try {
+    if (await puedeCargar(req.auth)) return next();
+    return res.status(403).json({
+      mensaje: req.auth?.rol === 'DIRECTOR'
+        ? 'Los movimientos los carga el tesorero. Vos podés verlos.'
+        : 'Solo el tesorero puede cargar movimientos'
+    });
+  } catch (error) {
+    console.error('Error al validar el permiso de tesorería:', error);
+    return res.status(500).json({ mensaje: 'Error interno del servidor' });
+  }
+};
+
 const responderError = (res, error, ruta) => {
   if (error.status) return res.status(error.status).json({ mensaje: error.message });
   console.error(`Error en ${ruta}:`, error);
@@ -169,9 +205,12 @@ const obtenerTesoreria = async (req, res) => {
       { ingresos: 0, egresos: 0 }
     );
 
+    const tesorero = await tesoreroActual();
     res.set('Cache-Control', 'no-store');
     return res.json({
       saldo: dePesos(saldo),
+      tesorero,
+      puede_cargar: Boolean(req.auth?.esTesorero) || (req.auth?.rol === 'DIRECTOR' && tesorero === null),
       periodo: { mes: mes || null, ingresos: dePesos(totalesPeriodo.ingresos), egresos: dePesos(totalesPeriodo.egresos) },
       meses: listaMeses,
       categorias: [...categorias.values()].sort((a, b) => a.localeCompare(b, 'es')),
@@ -232,4 +271,11 @@ const borrarMovimiento = async (req, res) => {
   }
 };
 
-module.exports = { obtenerTesoreria, crearMovimiento, editarMovimiento, borrarMovimiento };
+module.exports = {
+  obtenerTesoreria,
+  crearMovimiento,
+  editarMovimiento,
+  borrarMovimiento,
+  requireVerTesoreria,
+  requireCargarTesoreria
+};

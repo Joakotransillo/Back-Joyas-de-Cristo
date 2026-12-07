@@ -4,8 +4,8 @@ const { obtenerAsistencia, guardarAsistencia } = require('../controllers/asisten
 
 const router = express.Router();
 
-// Toman asistencia la secretaría, la dirección y cada consejero (este último, solo de su unidad).
-const quienesTomanAsistencia = [requireAuth, requireRole('SECRETARIA', 'DIRECTOR', 'CONSEJERO')];
+// Toman asistencia la dirección y cada consejero (este último, solo de su clase).
+const quienesTomanAsistencia = [requireAuth, requireRole('DIRECTOR', 'CONSEJERO')];
 
 router.get('/asistencia', ...quienesTomanAsistencia, obtenerAsistencia);
 router.post('/asistencia', ...quienesTomanAsistencia, guardarAsistencia);

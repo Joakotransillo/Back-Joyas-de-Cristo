@@ -86,6 +86,9 @@ CREATE TABLE usuarios (
     password_hash VARCHAR(255) NOT NULL,
     fecha_nacimiento DATE,
     rol VARCHAR(30) NOT NULL,
+    -- Permisos de secretario y de tesorero: cada uno para un solo consejero a la vez (ver migrations/014_secretario.sql).
+    es_secretario TINYINT(1) NOT NULL DEFAULT 0,
+    es_tesorero TINYINT(1) NOT NULL DEFAULT 0,
     unidad_id INT,
     clase_actual_id INT,
     estado VARCHAR(20) NOT NULL DEFAULT 'ACTIVO',

@@ -104,7 +104,7 @@ const verFoto = async (req, res) => {
 
     const foto = filas[0];
     const esPropia = usuarioId === req.auth.userId;
-    const esAdministracion = req.auth.rol === 'DIRECTOR' || req.auth.rol === 'SECRETARIA';
+    const esAdministracion = req.auth.rol === 'DIRECTOR' || req.auth.esSecretario === true;
     // El consejero guía una clase y pertenece a una unidad: ve a los chicos de las dos.
     const mismaClase = foto?.clase_actual_id != null && foto.clase_actual_id === foto.clase_del_que_mira;
     const mismaUnidad = foto?.unidad_id != null && foto.unidad_id === foto.unidad_del_que_mira;
