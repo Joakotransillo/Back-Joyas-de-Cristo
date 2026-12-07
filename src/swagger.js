@@ -503,6 +503,22 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/usuarios/{id}/permanente': {
+      delete: {
+        summary: 'Elimina para siempre a un integrante dado de baja (dirección)',
+        description: 'Borra su cuenta y todo lo suyo (foto, planilla médica, cuadernillo, especialidades, asistencia). Lo que hizo por otros queda sin autor. Libera el correo para pedir cuenta nueva. No se puede deshacer.',
+        tags: ['Usuarios'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Integrante eliminado' },
+          400: { description: 'Identificador inválido' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'No existe el integrante' },
+          409: { description: 'Es la cuenta propia o todavía está activo (primero hay que darlo de baja)' }
+        }
+      }
+    },
     '/api/director/usuarios/{id}/restablecer-contrasena': {
       post: {
         summary: 'Restablece la contraseña de un integrante (dirección)',
