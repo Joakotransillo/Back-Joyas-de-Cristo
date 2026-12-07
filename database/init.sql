@@ -1,8 +1,8 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
-  solicitudes_registro, sesiones, usuarios, especialidades, clases, unidades;
+  solicitudes_registro, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE unidades (
@@ -115,6 +115,30 @@ CREATE TABLE fotos_perfil (
     actualizada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
     CONSTRAINT fk_fotos_perfil_usuario
       FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Planilla médica escaneada de cada conquistador (ver migrations/011_planillas_medicas.sql).
+CREATE TABLE planillas_medicas (
+    usuario_id INT NOT NULL PRIMARY KEY,
+    fecha DATE NOT NULL,
+    subida_por INT NULL,
+    actualizada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+    CONSTRAINT fk_planillas_medicas_usuario
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    CONSTRAINT fk_planillas_medicas_subida_por
+      FOREIGN KEY (subida_por) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE planillas_medicas_paginas (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT NOT NULL,
+    contenido MEDIUMBLOB NOT NULL,
+    tipo VARCHAR(30) NOT NULL,
+    tamano INT NOT NULL,
+    creada_en TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    KEY idx_planillas_medicas_paginas_usuario (usuario_id, id),
+    CONSTRAINT fk_planillas_medicas_paginas_planilla
+      FOREIGN KEY (usuario_id) REFERENCES planillas_medicas(usuario_id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE solicitudes_registro (

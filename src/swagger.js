@@ -502,6 +502,97 @@ const swaggerDocument = {
           500: { description: 'Error interno del servidor' }
         }
       }
+    },
+    '/api/director/planillas-medicas': {
+      get: {
+        summary: 'Conquistadores activos con el estado de su planilla médica',
+        description: 'Solo dirección. planilla es null si no tiene; vencida indica que tiene más de dias_vigencia días.',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'Lista de conquistadores con { fecha, vencida, paginas, actualizada_en } o null' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección puede ver las planillas médicas' }
+        }
+      }
+    },
+    '/api/director/planillas-medicas/{usuarioId}': {
+      parameters: [{ name: 'usuarioId', in: 'path', required: true, schema: { type: 'integer' } }],
+      get: {
+        summary: 'Planilla médica de un conquistador',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'El conquistador y su planilla (fecha, vencida, subida_por, paginas) o null' },
+          403: { description: 'Solo dirección' },
+          404: { description: 'No existe el conquistador' }
+        }
+      },
+      patch: {
+        summary: 'Corrige la fecha de la planilla',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { type: 'object', required: ['fecha'], properties: { fecha: { type: 'string', format: 'date' } } } } }
+        },
+        responses: {
+          200: { description: 'Fecha actualizada' },
+          400: { description: 'Fecha inválida o futura' },
+          404: { description: 'No existe el conquistador o no tiene planilla' }
+        }
+      },
+      delete: {
+        summary: 'Borra la planilla completa',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Planilla borrada' }, 404: { description: 'No existe el conquistador' } }
+      }
+    },
+    '/api/director/planillas-medicas/{usuarioId}/paginas': {
+      parameters: [
+        { name: 'usuarioId', in: 'path', required: true, schema: { type: 'integer' } },
+        { name: 'fecha', in: 'query', required: false, schema: { type: 'string', format: 'date' }, description: 'Obligatoria si la planilla todavía no existe' }
+      ],
+      post: {
+        summary: 'Agrega una página (PDF o foto) a la planilla',
+        description: 'El cuerpo es el archivo crudo, hasta 5 MB y 8 páginas. El tipo se verifica por el contenido.',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/pdf': { schema: { type: 'string', format: 'binary' } },
+            'image/jpeg': { schema: { type: 'string', format: 'binary' } },
+            'image/png': { schema: { type: 'string', format: 'binary' } },
+            'image/webp': { schema: { type: 'string', format: 'binary' } }
+          }
+        },
+        responses: {
+          201: { description: 'Página agregada; devuelve la planilla actualizada' },
+          400: { description: 'Archivo vacío, de otro tipo o falta la fecha' },
+          409: { description: 'La planilla ya tiene el máximo de páginas' },
+          413: { description: 'El archivo pesa más de 5 MB' }
+        }
+      }
+    },
+    '/api/director/planillas-medicas/{usuarioId}/paginas/{paginaId}': {
+      parameters: [
+        { name: 'usuarioId', in: 'path', required: true, schema: { type: 'integer' } },
+        { name: 'paginaId', in: 'path', required: true, schema: { type: 'integer' } }
+      ],
+      get: {
+        summary: 'Archivo de una página (sin caché)',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'El PDF o la imagen' }, 404: { description: 'No existe la página' } }
+      },
+      delete: {
+        summary: 'Quita una página; si era la última, borra la planilla',
+        tags: ['Planilla médica'],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'Página quitada' }, 404: { description: 'No existe la página' } }
+      }
     }
   }
 };
