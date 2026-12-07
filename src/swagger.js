@@ -506,7 +506,7 @@ const swaggerDocument = {
     '/api/director/usuarios/{id}': {
       patch: {
         summary: 'Editar un integrante o nombrarlo secretario o tesorero (dirección)',
-        description: 'Cambia rol, unidad, clase o estado, o da y saca los permisos de secretario y de tesorero. Cada permiso lo tiene un solo consejero activo: al dárselo a uno se le saca al anterior (se informa en secretario_anterior o tesorero_anterior), y se pierde al dejar de ser consejero o al darse de baja.',
+        description: 'Cambia rol, unidad, clase o estado, o da y saca los permisos de secretario y de tesorero. Cada permiso lo tiene un solo consejero activo: al dárselo a uno se le saca al anterior (se informa en secretario_anterior o tesorero_anterior), y se pierde al dejar de ser consejero o al darse de baja. Secretario y tesorero tienen que ser personas distintas.',
         tags: ['Director'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
@@ -534,7 +534,7 @@ const swaggerDocument = {
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'Solo la dirección' },
           404: { description: 'El usuario no existe' },
-          409: { description: 'Cambiarse el propio rol o darse de baja, o nombrar secretario o tesorero a quien no es consejero activo' },
+          409: { description: 'Cambiarse el propio rol o darse de baja, nombrar secretario o tesorero a quien no es consejero activo, o darle los dos permisos a la misma persona' },
           500: { description: 'Error interno del servidor' }
         }
       }

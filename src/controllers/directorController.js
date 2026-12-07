@@ -384,7 +384,8 @@ const listarUsuarios = async (req, res) => {
  * Body (todos opcionales): { rol, unidad_id, clase_id, estado, es_secretario, es_tesorero }
  * Cambia el rol, la unidad, la clase o el estado de un integrante, o le da o le saca el permiso
  * de secretario o de tesorero. Cada permiso lo tiene un solo consejero activo: al dárselo a uno se le
- * saca al anterior, y se pierde al dejar de ser consejero o al darse de baja.
+ * saca al anterior, y se pierde al dejar de ser consejero o al darse de baja. Secretario y tesorero
+ * tienen que ser personas distintas.
  * No permite cambiarse el propio rol ni darse de baja, para no quedar afuera.
  * Al pasar a INACTIVO se cierran sus sesiones abiertas.
  */
@@ -435,6 +436,12 @@ const editarUsuario = async (req, res) => {
     if (permisoImposible) {
       throw crearError(409, `Solo un consejero activo puede ser ${permisoImposible.nombre}`);
     }
+    // Secretario y tesorero son personas distintas: un consejero no puede quedar con los dos.
+    const conPermiso = (permiso) => sigueSiendoConsejeroActivo
+      && (body[permiso.campo] ?? Number(usuarios[0][permiso.campo]) === 1);
+    if (PERMISOS.every(conPermiso)) {
+      throw crearError(409, 'El secretario y el tesorero tienen que ser personas distintas');
+    }
 
     if (unidadId) {
       const [unidades] = await conexion.execute('SELECT id FROM unidades WHERE id = ?', [unidadId]);
@@ -455,7 +462,7 @@ const editarUsuario = async (req, res) => {
     // al nombrar a uno, el anterior deja de serlo.
     const anteriores = {};
     for (const permiso of PERMISOS) {
-      const final = sigueSiendoConsejeroActivo && (body[permiso.campo] ?? Number(usuarios[0][permiso.campo]) === 1);
+      const final = conPermiso(permiso);
       cambios.push(`${permiso.campo} = ?`);
       valores.push(final ? 1 : 0);
       anteriores[permiso.anterior] = null;
