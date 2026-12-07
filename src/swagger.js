@@ -617,6 +617,104 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/eventos': {
+      get: {
+        summary: 'Calendario del club',
+        description: 'Eventos que caen en el rango (también los que empezaron antes y siguen), por fecha. Sin rango, desde hoy hasta dentro de un año. Los borradores solo los ve la dirección.',
+        tags: ['Eventos'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'desde', in: 'query', required: false, schema: { type: 'string', example: '2026-12-01' } },
+          { name: 'hasta', in: 'query', required: false, schema: { type: 'string', example: '2026-12-31' }, description: 'Hasta 400 días después de desde' }
+        ],
+        responses: {
+          200: { description: 'desde, hasta, hoy y eventos: id, titulo, descripcion, fecha_inicio, fecha_fin, lugar, estado, solo_personal, unidad, autor_nombre' },
+          400: { description: 'Rango inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo consejeros y dirección' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/eventos': {
+      post: {
+        summary: 'Crear un evento',
+        tags: ['Eventos'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: {
+                type: 'object',
+                properties: {
+                  titulo: { type: 'string', maxLength: 150, example: 'Campamento de verano' },
+                  descripcion: { type: 'string', nullable: true, maxLength: 2000 },
+                  fecha_inicio: { type: 'string', example: '2027-01-15T09:00', description: 'Hora de Argentina, AAAA-MM-DDTHH:MM' },
+                  fecha_fin: { type: 'string', nullable: true, example: '2027-01-18T18:00' },
+                  lugar: { type: 'string', nullable: true, maxLength: 180, example: 'Sierra de la Ventana' },
+                  unidad_id: { type: 'integer', nullable: true, description: 'null = todo el club' },
+                  solo_personal: { type: 'boolean', description: 'true = no aparece en el inicio de los conquistadores' },
+                  estado: { type: 'string', enum: ['BORRADOR', 'PUBLICADO', 'CANCELADO'], description: 'Por defecto PUBLICADO' }
+                },
+                required: ['titulo', 'fecha_inicio']
+              } } }
+        },
+        responses: {
+          201: { description: 'Evento creado' },
+          400: { description: 'Datos inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'La unidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/eventos/{id}': {
+      patch: {
+        summary: 'Editar, publicar o cancelar un evento',
+        description: 'Se mandan solo los campos que cambian.',
+        tags: ['Eventos'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: {
+                type: 'object',
+                properties: {
+                  titulo: { type: 'string', maxLength: 150, example: 'Campamento de verano' },
+                  descripcion: { type: 'string', nullable: true, maxLength: 2000 },
+                  fecha_inicio: { type: 'string', example: '2027-01-15T09:00', description: 'Hora de Argentina, AAAA-MM-DDTHH:MM' },
+                  fecha_fin: { type: 'string', nullable: true, example: '2027-01-18T18:00' },
+                  lugar: { type: 'string', nullable: true, maxLength: 180, example: 'Sierra de la Ventana' },
+                  unidad_id: { type: 'integer', nullable: true, description: 'null = todo el club' },
+                  solo_personal: { type: 'boolean', description: 'true = no aparece en el inicio de los conquistadores' },
+                  estado: { type: 'string', enum: ['BORRADOR', 'PUBLICADO', 'CANCELADO'], description: 'Por defecto PUBLICADO' }
+                }
+              } } }
+        },
+        responses: {
+          200: { description: 'Evento actualizado' },
+          400: { description: 'Datos inválidos o sin cambios' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'El evento o la unidad no existen' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      delete: {
+        summary: 'Borrar un evento',
+        tags: ['Eventos'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Evento borrado' },
+          400: { description: 'Identificador inválido' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'El usuario no es director' },
+          404: { description: 'El evento no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/director/tesoreria': {
       get: {
         summary: 'Tesorería del club: saldo y movimientos',
