@@ -6,6 +6,7 @@ const {
   responderSolicitud,
   obtenerMetricas,
   listarUsuarios,
+  crearUsuario,
   editarUsuario,
   darDeBajaUsuario,
   eliminarUsuario
@@ -48,6 +49,7 @@ router.get('/metricas', ...soloAdministracion, obtenerMetricas);
 // Ver usuarios: dirección y secretario. Cambiar roles, dar de baja o nombrar secretario: solo dirección.
 const soloDireccion = [requireAuth, requireRole('DIRECTOR')];
 router.get('/usuarios', ...soloAdministracion, listarUsuarios);
+router.post('/usuarios', ...soloDireccion, crearUsuario);
 router.patch('/usuarios/:id', ...soloDireccion, editarUsuario);
 router.delete('/usuarios/:id', ...soloDireccion, darDeBajaUsuario);
 // Solo para quien ya está dado de baja. No se puede deshacer.

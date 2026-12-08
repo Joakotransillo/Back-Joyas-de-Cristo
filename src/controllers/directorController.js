@@ -379,6 +379,99 @@ const listarUsuarios = async (req, res) => {
   }
 };
 
+/** Fecha AAAA-MM-DD válida y que no sea futura. */
+const esFechaPasada = (valor) => {
+  if (typeof valor !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return false;
+  const fecha = new Date(`${valor}T00:00:00.000Z`);
+  return !Number.isNaN(fecha.getTime())
+    && fecha.toISOString().slice(0, 10) === valor
+    && valor <= new Date().toISOString().slice(0, 10);
+};
+
+/**
+ * POST /api/director/usuarios
+ * Body: { nombre_completo, email, rol, fecha_nacimiento?, unidad_id?, clase_id? }
+ * La dirección da de alta a alguien directamente (por ejemplo, un consejero, que no puede pedir
+ * cuenta porque el formulario es para chicos de 10 a 15). Devuelve una contraseña temporal,
+ * que se muestra una sola vez. Un conquistador necesita su clase.
+ */
+const crearUsuario = async (req, res) => {
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
+  const nombre = typeof body.nombre_completo === 'string' ? body.nombre_completo.trim().replace(/\s+/g, ' ') : '';
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const rol = typeof body.rol === 'string' ? body.rol.toUpperCase() : '';
+  const fechaNacimiento = body.fecha_nacimiento === undefined || body.fecha_nacimiento === null || body.fecha_nacimiento === ''
+    ? null
+    : body.fecha_nacimiento;
+  const unidadId = parsearIdOpcional(body.unidad_id);
+  const claseId = parsearIdOpcional(body.clase_id);
+
+  if (!nombre || nombre.length > 150) {
+    return res.status(400).json({ mensaje: 'El nombre completo es obligatorio y debe tener hasta 150 caracteres' });
+  }
+  if (!email || email.length > 150 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ mensaje: 'Ingresá un correo válido de hasta 150 caracteres' });
+  }
+  if (!ROLES.includes(rol)) {
+    return res.status(400).json({ mensaje: 'Elegí el rol: conquistador, consejero o dirección' });
+  }
+  if (fechaNacimiento !== null && !esFechaPasada(fechaNacimiento)) {
+    return res.status(400).json({ mensaje: 'La fecha de nacimiento debe ser válida y no futura (AAAA-MM-DD)' });
+  }
+  if (Number.isNaN(unidadId) || Number.isNaN(claseId)) {
+    return res.status(400).json({ mensaje: 'La unidad y la clase deben ser identificadores válidos' });
+  }
+  if (rol === 'CONQUISTADOR' && claseId === null) {
+    return res.status(400).json({ mensaje: 'Elegí la clase del conquistador' });
+  }
+  // La dirección no guía una clase.
+  const claseFinal = rol === 'DIRECTOR' ? null : claseId;
+
+  try {
+    const [repetidos] = await pool.execute(
+      `SELECT 'usuario' AS origen FROM usuarios WHERE LOWER(email) = ?
+       UNION ALL
+       SELECT 'solicitud' FROM solicitudes_registro WHERE LOWER(email) = ? AND estado = 'PENDIENTE'
+       LIMIT 1`,
+      [email, email]
+    );
+    if (repetidos.length > 0) {
+      return res.status(409).json({
+        mensaje: repetidos[0].origen === 'usuario'
+          ? 'Ya hay una cuenta con ese correo'
+          : 'Ese correo tiene una solicitud pendiente: aprobala desde Solicitudes'
+      });
+    }
+    if (unidadId !== null) {
+      const [unidades] = await pool.execute('SELECT id FROM unidades WHERE id = ?', [unidadId]);
+      if (unidades.length === 0) return res.status(400).json({ mensaje: 'La unidad elegida no existe' });
+    }
+    if (claseFinal !== null) {
+      const [clases] = await pool.execute('SELECT id FROM clases WHERE id = ?', [claseFinal]);
+      if (clases.length === 0) return res.status(400).json({ mensaje: 'La clase elegida no existe' });
+    }
+
+    const contrasenaTemporal = generarContrasenaTemporal();
+    const [nuevo] = await pool.execute(
+      `INSERT INTO usuarios
+        (nombre_completo, email, password_hash, fecha_nacimiento, rol, unidad_id, clase_actual_id, estado)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVO')`,
+      [nombre, email, await hashPassword(contrasenaTemporal), fechaNacimiento, rol, unidadId, claseFinal]
+    );
+    const [creado] = await pool.execute(`${CONSULTA_USUARIOS} WHERE u.id = ?`, [nuevo.insertId]);
+    res.set('Cache-Control', 'no-store');
+    return res.status(201).json({
+      mensaje: 'Usuario creado',
+      usuario: usuarioPublico(creado[0]),
+      contrasena_temporal: contrasenaTemporal
+    });
+  } catch (error) {
+    if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ mensaje: 'Ya hay una cuenta con ese correo' });
+    console.error('Error en POST /api/director/usuarios:', error);
+    return res.status(500).json({ mensaje: 'Error interno del servidor' });
+  }
+};
+
 /**
  * PATCH /api/director/usuarios/:id
  * Body (todos opcionales): { rol, unidad_id, clase_id, estado, es_secretario, es_tesorero }
@@ -557,6 +650,7 @@ module.exports = {
   responderSolicitud,
   obtenerMetricas,
   listarUsuarios,
+  crearUsuario,
   editarUsuario,
   darDeBajaUsuario
 };
