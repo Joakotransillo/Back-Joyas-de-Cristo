@@ -2,7 +2,8 @@ const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 const { claseDelConsejero } = require('./claseDelConsejero');
 
-const CAMPOS = ['presente', 'puntualidad', 'biblia', 'uniforme', 'cuota'];
+// Lo que se marca de cada chico. Solo cuenta si estuvo presente (ver puntosController).
+const CAMPOS = ['presente', 'biblia', 'cuota', 'panuelo', 'tarea'];
 const MAX_REGISTROS = 300;
 
 const crearError = (status, mensaje) => Object.assign(new Error(mensaje), { status });
@@ -61,7 +62,7 @@ const obtenerAsistencia = async (req, res) => {
         c.id, c.nombre_completo,
         cl.nombre AS clase_nombre, cl.color_insignia,
         un.id AS unidad_id, un.nombre AS unidad_nombre,
-        a.presente, a.puntualidad, a.biblia, a.uniforme, a.cuota,
+        a.presente, a.biblia, a.cuota, a.panuelo, a.tarea,
         ${FOTO_VERSION_SQL}
       FROM usuarios AS c
       LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = c.id
@@ -106,7 +107,7 @@ const obtenerAsistencia = async (req, res) => {
 
 /**
  * POST /api/secretaria/asistencia
- * Body: { fecha, unidad_id?, registros: [{ conquistador_id, presente, puntualidad, biblia, uniforme, cuota }] }
+ * Body: { fecha, unidad_id?, registros: [{ conquistador_id, presente, biblia, cuota, panuelo, tarea }] }
  * Guarda (o corrige) la asistencia de una unidad (o de la clase del consejero).
  * Si no estuvo presente, el resto queda en falso.
  */
@@ -132,7 +133,7 @@ const guardarAsistencia = async (req, res) => {
     }
     vistos.add(registro.conquistador_id);
     if (CAMPOS.some((campo) => registro[campo] !== undefined && typeof registro[campo] !== 'boolean')) {
-      return res.status(400).json({ mensaje: 'Presente, puntualidad, biblia, uniforme y cuota deben ser verdadero o falso' });
+      return res.status(400).json({ mensaje: 'Presente, Biblia, cuota, pañuelo y tarea deben ser verdadero o falso' });
     }
   }
 
@@ -168,23 +169,23 @@ const guardarAsistencia = async (req, res) => {
         registro.conquistador_id,
         body.fecha,
         presente,
-        presente && registro.puntualidad === true,
         presente && registro.biblia === true,
-        presente && registro.uniforme === true,
         presente && registro.cuota === true,
+        presente && registro.panuelo === true,
+        presente && registro.tarea === true,
         req.auth.userId
       ];
     });
 
     await conexion.query(
-      `INSERT INTO asistencia (usuario_id, fecha, presente, puntualidad, biblia, uniforme, cuota, registrado_por)
+      `INSERT INTO asistencia (usuario_id, fecha, presente, biblia, cuota, panuelo, tarea, registrado_por)
        VALUES ?
        ON DUPLICATE KEY UPDATE
          presente = VALUES(presente),
-         puntualidad = VALUES(puntualidad),
          biblia = VALUES(biblia),
-         uniforme = VALUES(uniforme),
          cuota = VALUES(cuota),
+         panuelo = VALUES(panuelo),
+         tarea = VALUES(tarea),
          registrado_por = VALUES(registrado_por)`,
       [valores]
     );

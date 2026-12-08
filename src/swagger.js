@@ -1021,6 +1021,20 @@ const swaggerDocument = {
         security: [{ bearerAuth: [] }],
         responses: { 200: { description: 'Página quitada' }, 404: { description: 'No existe la página' } }
       }
+    },
+    '/api/puntos': {
+      get: {
+        summary: 'Ranking de puntos de asistencia del año',
+        description: 'Presente vale 1 y Biblia, cuota, pañuelo y tarea valen 0,5 cada una. Individual (conquistadores activos, con empates que comparten puesto) y por unidad (promedio por integrante). Dirección y consejeros reciben `individual`; un conquistador recibe `yo` (sus puntos, su puesto y su unidad) y `individual` en null.',
+        tags: ['Asistencia'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'anio', in: 'query', required: false, schema: { type: 'integer', example: 2026 }, description: 'Por defecto, el año actual' }],
+        responses: {
+          200: { description: 'anio, anios (con datos), sabados cargados, valores, unidades, individual o yo' },
+          400: { description: 'El año no es válido' },
+          401: { description: 'Sin sesión' }
+        }
+      }
     }
   }
 };
