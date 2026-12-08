@@ -2,7 +2,7 @@
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
-  solicitudes_registro, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
+  solicitudes_registro, recuperaciones_contrasena, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE unidades (
@@ -107,6 +107,20 @@ CREATE TABLE sesiones (
     creada_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     KEY idx_sesiones_usuario_id (usuario_id),
     CONSTRAINT fk_sesiones_usuario
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Enlaces para recuperar la contraseña por mail (ver migrations/015_recuperar_contrasena.sql).
+CREATE TABLE recuperaciones_contrasena (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expira_en DATETIME(3) NOT NULL,
+    usado_en DATETIME(3) NULL,
+    creado_en DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    UNIQUE KEY uq_recuperaciones_token (token_hash),
+    KEY idx_recuperaciones_usuario (usuario_id, creado_en),
+    CONSTRAINT fk_recuperaciones_usuario
       FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

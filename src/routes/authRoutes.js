@@ -8,11 +8,15 @@ const {
 } = require('../controllers/authController');
 const requireAuth = require('../middlewares/authMiddleware');
 const { subirFoto, borrarFoto } = require('../controllers/fotoPerfilController');
+const { olvideContrasena, restablecerContrasena } = require('../controllers/recuperarContrasenaController');
 
 const router = express.Router();
 
 router.post('/login', login);
 router.post('/solicitar-cuenta', solicitarCuenta);
+// Recuperar la contraseña por mail (sin sesión).
+router.post('/olvide-contrasena', olvideContrasena);
+router.post('/restablecer-contrasena', restablecerContrasena);
 
 router.get('/me', requireAuth, obtenerPerfil);
 router.patch('/me', requireAuth, actualizarPerfil);

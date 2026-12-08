@@ -77,8 +77,66 @@ Al terminar, cerrá esa terminal: las variables quedan solo en esa ventana.
 
 Si cambiás `VITE_API_URL`, hay que volver a publicar el front (**Deployments → Redeploy**), porque esa dirección queda fija al compilar.
 
-## 4. Después
+## 4. Mails para recuperar la contraseña (Gmail)
+
+Cuando alguien toca **¿Olvidaste tu contraseña?**, el back le manda un mail con un enlace que dura 1 hora y sirve una sola vez. Los mails salen de una cuenta de Gmail del club, por la API de Gmail. Es gratis y alcanza para unos 500 mails por día. Railway no deja usar SMTP en el plan Hobby, pero la API va por HTTPS, así que funciona.
+
+Se hace una sola vez y lleva unos 15 minutos.
+
+**a. La cuenta del club.** Usá (o creá) una cuenta de Gmail del club, por ejemplo `joyasdecristo.club@gmail.com`. Los mails van a salir desde ahí. Todos los pasos de abajo se hacen con esa cuenta.
+
+**b. Proyecto en Google Cloud.**
+
+1. Entrá a [console.cloud.google.com](https://console.cloud.google.com) con la cuenta del club y aceptá las condiciones.
+2. Arriba, en el selector de proyectos, tocá **Proyecto nuevo**, ponele `Joyas de Cristo` y crealo. Fijate que quede seleccionado.
+3. En el buscador de arriba escribí **Gmail API**, abrila y tocá **Habilitar**.
+
+**c. Pantalla de permiso.**
+
+1. En el buscador escribí **Google Auth Platform** (o **Pantalla de consentimiento de OAuth**) y tocá **Comenzar**.
+2. Nombre de la app: `Joyas de Cristo`. Correo de asistencia: la cuenta del club.
+3. Público: **Externo**. Información de contacto: la cuenta del club. Aceptá y tocá **Crear**.
+4. Andá a **Público** y tocá **Publicar app** → **Confirmar**, para que quede **En producción**.
+   Esto es importante: si queda en **Prueba**, la autorización vence a los 7 días y los mails dejan de salir.
+
+**d. Credenciales.**
+
+1. Andá a **Clientes** → **Crear cliente**.
+2. Tipo de aplicación: **App de escritorio**. Nombre: `Back Joyas`. Tocá **Crear**.
+3. Te muestra el **ID de cliente** y el **Secreto del cliente**. Dejá esa ventana abierta para el paso siguiente.
+
+**e. Autorizar la cuenta (en tu compu, dentro de este repo).**
+
+```powershell
+npm run gmail:autorizar
+```
+
+1. Te pide el ID de cliente y el secreto: pegalos.
+2. Se abre el navegador. Entrá con la cuenta del club.
+3. Google avisa **"Google no verificó esta app"**. Es normal, porque la app es tuya y no está publicada para el público. Tocá **Configuración avanzada** → **Ir a Joyas de Cristo**.
+4. Aceptá el permiso para **enviar correos electrónicos en tu nombre**.
+5. Volvé a la terminal. Tiene que decir que mandó un mail de prueba a la cuenta del club: revisá que haya llegado. El `GMAIL_REFRESH_TOKEN` queda copiado en el portapapeles.
+
+**f. Variables en Railway.** En el servicio del back, sumá estas variables y tocá **Deploy**:
+
+| Variable | Valor |
+|---|---|
+| `GMAIL_REFRESH_TOKEN` | lo que quedó en el portapapeles en el paso e (pegalo primero, antes de copiar otra cosa) |
+| `GMAIL_CLIENT_ID` | el ID de cliente del paso d |
+| `GMAIL_CLIENT_SECRET` | el secreto del cliente del paso d |
+| `MAIL_REMITENTE` | la dirección de la cuenta del club |
+| `FRONT_URL` | la dirección del front en Vercel, por ejemplo `https://joyas-de-cristo.vercel.app` |
+
+**g. Probalo.** En el login tocá **¿Olvidaste tu contraseña?** con tu propio correo. Si no llega, mirá **Logs** del back en Railway: si dice `la autorización de Gmail venció o se revocó`, repetí el paso e y actualizá `GMAIL_REFRESH_TOKEN`.
+
+Eso pasa si alguien cambia la contraseña de la cuenta del club o le saca el permiso a la app. Mientras tanto la app sigue andando; el director puede seguir generando contraseñas temporales desde **Usuarios**.
+
+## 5. Después
 
 - **Actualizaciones:** cada vez que se mergea algo a `main`, Railway y Vercel publican solos la versión nueva.
-- **Cambios en la base:** si un PR trae un archivo nuevo en `database/migrations`, hay que correrlo en la base de producción antes o junto con publicar ese código.
+- **Cambios en la base:** si un PR trae un archivo nuevo en `database/migrations`, hay que correrlo en la base de producción antes o junto con publicar ese código. Con las mismas variables `DB_*` del paso 2:
+
+  ```powershell
+  npm run migracion -- 015_recuperar_contrasena.sql
+  ```
 - **Copias de seguridad:** la base guarda las planillas médicas de los chicos y la plata del club. Revisá qué copias automáticas incluye tu plan de Railway y, además, bajá una copia de vez en cuando.
