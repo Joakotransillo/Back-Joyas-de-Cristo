@@ -15,6 +15,7 @@ const avisosRoutes = require('./routes/avisosRoutes');
 const consejeroEspecialidadesRoutes = require('./routes/consejeroEspecialidadesRoutes');
 const directorRoutes = require('./routes/directorRoutes');
 const asistenciaRoutes = require('./routes/asistenciaRoutes');
+const puntosRoutes = require('./routes/puntosRoutes');
 const usuariosRoutes = require('./routes/usuariosRoutes');
 const eventosRoutes = require('./routes/eventosRoutes');
 
@@ -61,6 +62,7 @@ app.use('/api/consejero', avisosRoutes);
 app.use('/api/consejero', consejeroEspecialidadesRoutes);
 app.use('/api/director', directorRoutes);
 app.use('/api/secretaria', asistenciaRoutes);
+app.use('/api/puntos', puntosRoutes);
 app.use('/api/especialidades', especialidadesRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/eventos', eventosRoutes);

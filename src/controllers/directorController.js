@@ -264,10 +264,10 @@ const obtenerMetricas = async (req, res) => {
         SELECT DATE_FORMAT(a.fecha, '%Y-%m-%d') AS fecha,
           COUNT(*) AS registrados,
           SUM(a.presente) AS presentes,
-          SUM(a.puntualidad) AS puntualidad,
           SUM(a.biblia) AS biblia,
-          SUM(a.uniforme) AS uniforme,
-          SUM(a.cuota) AS cuota
+          SUM(a.cuota) AS cuota,
+          SUM(a.panuelo) AS panuelo,
+          SUM(a.tarea) AS tarea
         FROM asistencia AS a
         JOIN usuarios AS u ON u.id = a.usuario_id AND u.rol = 'CONQUISTADOR' AND u.estado = 'ACTIVO'
         GROUP BY a.fecha
@@ -315,11 +315,11 @@ const obtenerMetricas = async (req, res) => {
           registrados,
           presentes,
           porcentaje_presentes: registrados ? Math.round((presentes / registrados) * 100) : 0,
-          // Sobre los presentes: de los que vinieron, cuántos llegaron puntuales, con Biblia, etc.
-          puntualidad: porcentajeDe(dia.puntualidad),
+          // Sobre los presentes: de los que vinieron, cuántos trajeron la Biblia, el pañuelo, etc.
           biblia: porcentajeDe(dia.biblia),
-          uniforme: porcentajeDe(dia.uniforme),
-          cuota: porcentajeDe(dia.cuota)
+          cuota: porcentajeDe(dia.cuota),
+          panuelo: porcentajeDe(dia.panuelo),
+          tarea: porcentajeDe(dia.tarea)
         };
       })
     });
