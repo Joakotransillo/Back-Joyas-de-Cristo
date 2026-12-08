@@ -19,6 +19,45 @@ const swaggerDocument = {
     }
   },
   paths: {
+    '/api/auth/olvide-contrasena': {
+      post: {
+        summary: 'Pedir un enlace por mail para elegir una contraseña nueva',
+        description: 'Responde siempre lo mismo, exista o no la cuenta, y manda el mail después de responder. El enlace vence en 60 minutos y sirve una vez. Hasta 3 enlaces por hora por cuenta y 5 pedidos cada 15 minutos por IP.',
+        tags: ['Auth'],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { type: 'object', required: ['email'], properties: { email: { type: 'string', format: 'email' } } } } }
+        },
+        responses: {
+          200: { description: 'Mensaje genérico' },
+          400: { description: 'Correo inválido' },
+          429: { description: 'Demasiados pedidos desde la misma IP' }
+        }
+      }
+    },
+    '/api/auth/restablecer-contrasena': {
+      post: {
+        summary: 'Elegir una contraseña nueva con el enlace del mail',
+        description: 'Con un enlace vigente y sin usar: cambia la contraseña, invalida los demás enlaces de la cuenta y cierra todas sus sesiones.',
+        tags: ['Auth'],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['token', 'password'],
+                properties: { token: { type: 'string' }, password: { type: 'string', minLength: 8 } }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'Contraseña cambiada' },
+          400: { description: 'Enlace inválido, vencido o usado, o contraseña que no cumple las reglas' }
+        }
+      }
+    },
     '/api/auth/solicitar-cuenta': {
       post: {
         summary: 'Enviar una solicitud pública de alta',
