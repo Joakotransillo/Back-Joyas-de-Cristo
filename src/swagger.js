@@ -503,6 +503,51 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/usuarios': {
+      get: {
+        summary: 'Lista de integrantes del club (dirección y secretario)',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'usuarios: todos, activos e inactivos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección y el secretario' }
+        }
+      },
+      post: {
+        summary: 'Dar de alta a un integrante (dirección)',
+        description: 'Crea la cuenta directamente, con cualquier rol (por ejemplo un consejero, que no puede pedir cuenta). Devuelve una contraseña temporal que se muestra una sola vez. Un conquistador necesita su clase; la dirección no lleva clase.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['nombre_completo', 'email', 'rol'],
+                properties: {
+                  nombre_completo: { type: 'string', maxLength: 150 },
+                  email: { type: 'string', format: 'email', maxLength: 150 },
+                  rol: { type: 'string', enum: ['CONQUISTADOR', 'CONSEJERO', 'DIRECTOR'] },
+                  fecha_nacimiento: { type: 'string', format: 'date', nullable: true },
+                  unidad_id: { type: 'integer', nullable: true },
+                  clase_id: { type: 'integer', nullable: true }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          201: { description: 'usuario y contrasena_temporal' },
+          400: { description: 'Datos inválidos, o falta la clase de un conquistador' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          409: { description: 'Ya hay una cuenta o una solicitud pendiente con ese correo' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
     '/api/director/usuarios/{id}': {
       patch: {
         summary: 'Editar un integrante o nombrarlo secretario o tesorero (dirección)',
