@@ -1,7 +1,8 @@
 const pool = require('../config/db');
 
-// Eventos del club (salidas, campamentos, reuniones). Los carga la dirección; consejeros y dirección
-// los ven en el calendario. Las fechas viajan como hora de Argentina, "AAAA-MM-DDTHH:MM", sin zona.
+// Eventos del club (salidas, campamentos, reuniones). Los carga el secretario (la dirección, solo mientras
+// no haya secretario); consejeros y dirección los ven en el calendario.
+// Las fechas viajan como hora de Argentina, "AAAA-MM-DDTHH:MM", sin zona.
 
 const ESTADOS = new Set(['BORRADOR', 'PUBLICADO', 'CANCELADO']);
 const CAMPOS = ['titulo', 'descripcion', 'fecha_inicio', 'fecha_fin', 'lugar', 'unidad_id', 'solo_personal', 'estado'];
@@ -27,6 +28,35 @@ const ahoraEnElClub = () => new Intl.DateTimeFormat('sv-SE', {
 
 /** Hoy en la hora del club, "AAAA-MM-DD". */
 const hoyEnElClub = () => ahoraEnElClub().slice(0, 10);
+
+const secretarioActual = async () => {
+  const [filas] = await pool.execute(
+    "SELECT id, nombre_completo FROM usuarios WHERE es_secretario = 1 AND rol = 'CONSEJERO' AND estado = 'ACTIVO' LIMIT 1"
+  );
+  return filas[0] || null;
+};
+
+/** Cargar, editar o borrar eventos: el secretario; la dirección solo mientras no haya secretario. */
+const puedeCargarEventos = async (auth, secretario) => {
+  if (auth?.esSecretario) return true;
+  if (auth?.rol !== 'DIRECTOR') return false;
+  return (secretario === undefined ? await secretarioActual() : secretario) === null;
+};
+
+/** Va después de requireAuth. */
+const requireCargarEventos = async (req, res, next) => {
+  try {
+    if (await puedeCargarEventos(req.auth)) return next();
+    return res.status(403).json({
+      mensaje: req.auth?.rol === 'DIRECTOR'
+        ? 'Los eventos los carga el secretario. Vos podés verlos.'
+        : 'Solo el secretario puede cargar eventos'
+    });
+  } catch (error) {
+    console.error('Error al validar el permiso de eventos:', error);
+    return res.status(500).json({ mensaje: 'Error interno del servidor' });
+  }
+};
 
 const esFechaReal = (texto) => {
   const fecha = new Date(texto.slice(0, 10) + 'T12:00:00Z');
@@ -151,7 +181,8 @@ const responderError = (res, error, ruta) => {
 /**
  * GET /api/eventos?desde=AAAA-MM-DD&hasta=AAAA-MM-DD
  * Los eventos que caen en el rango (también los que empezaron antes y siguen), por fecha.
- * Sin rango, los próximos (desde hoy) hasta dentro de un año. Los borradores solo los ve la dirección.
+ * Sin rango, los próximos (desde hoy) hasta dentro de un año. Los borradores los ven la dirección y el secretario.
+ * También dice quién es el secretario y si quien pide puede cargar eventos.
  */
 const listarEventos = async (req, res) => {
   const desde = req.query.desde === undefined ? hoyEnElClub() : leerDia(req.query.desde);
@@ -168,24 +199,32 @@ const listarEventos = async (req, res) => {
   if (dias < 0) return res.status(400).json({ mensaje: 'hasta no puede ser antes que desde' });
   if (dias > RANGO_MAXIMO_DIAS) return res.status(400).json({ mensaje: `El rango puede ser de hasta ${RANGO_MAXIMO_DIAS} días` });
 
-  const esDireccion = req.auth.rol === 'DIRECTOR';
+  const verBorradores = req.auth.rol === 'DIRECTOR' || req.auth.esSecretario;
   try {
+    const secretario = await secretarioActual();
     const [filas] = await pool.execute(
       `${SELECT_EVENTO}
        WHERE e.fecha_inicio <= ?
          AND COALESCE(e.fecha_fin, e.fecha_inicio) >= ?
-         ${esDireccion ? '' : "AND e.estado <> 'BORRADOR'"}
+         ${verBorradores ? '' : "AND e.estado <> 'BORRADOR'"}
        ORDER BY e.fecha_inicio, e.id`,
       [`${hasta} 23:59:59`, `${desde} 00:00:00`]
     );
     res.set('Cache-Control', 'no-store');
-    return res.json({ desde, hasta, hoy: hoyEnElClub(), eventos: filas.map(formatear) });
+    return res.json({
+      desde,
+      hasta,
+      hoy: hoyEnElClub(),
+      secretario,
+      puede_cargar: await puedeCargarEventos(req.auth, secretario),
+      eventos: filas.map(formatear)
+    });
   } catch (error) {
     return responderError(res, error, 'GET /api/eventos');
   }
 };
 
-/** POST /api/director/eventos */
+/** POST /api/eventos */
 const crearEvento = async (req, res) => {
   try {
     const datos = await leerEvento(req.body, { parcial: false });
@@ -207,11 +246,11 @@ const crearEvento = async (req, res) => {
     const [filas] = await pool.execute(`${SELECT_EVENTO} WHERE e.id = ?`, [resultado.insertId]);
     return res.status(201).json({ mensaje: 'Evento creado', evento: formatear(filas[0]) });
   } catch (error) {
-    return responderError(res, error, 'POST /api/director/eventos');
+    return responderError(res, error, 'POST /api/eventos');
   }
 };
 
-/** PATCH /api/director/eventos/:id — cualquiera de los campos; también para publicar o cancelar. */
+/** PATCH /api/eventos/:id — cualquiera de los campos; también para publicar o cancelar. */
 const editarEvento = async (req, res) => {
   const id = parsearId(req.params.id);
   if (!id) return res.status(400).json({ mensaje: 'El identificador del evento no es válido' });
@@ -228,11 +267,11 @@ const editarEvento = async (req, res) => {
     const [filas] = await pool.execute(`${SELECT_EVENTO} WHERE e.id = ?`, [id]);
     return res.json({ mensaje: 'Evento actualizado', evento: formatear(filas[0]) });
   } catch (error) {
-    return responderError(res, error, 'PATCH /api/director/eventos/:id');
+    return responderError(res, error, 'PATCH /api/eventos/:id');
   }
 };
 
-/** DELETE /api/director/eventos/:id */
+/** DELETE /api/eventos/:id */
 const borrarEvento = async (req, res) => {
   const id = parsearId(req.params.id);
   if (!id) return res.status(400).json({ mensaje: 'El identificador del evento no es válido' });
@@ -242,8 +281,8 @@ const borrarEvento = async (req, res) => {
     if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'No encontramos ese evento' });
     return res.json({ mensaje: 'Evento borrado' });
   } catch (error) {
-    return responderError(res, error, 'DELETE /api/director/eventos/:id');
+    return responderError(res, error, 'DELETE /api/eventos/:id');
   }
 };
 
-module.exports = { listarEventos, crearEvento, editarEvento, borrarEvento, ahoraEnElClub, hoyEnElClub };
+module.exports = { listarEventos, crearEvento, editarEvento, borrarEvento, requireCargarEventos, ahoraEnElClub, hoyEnElClub };
