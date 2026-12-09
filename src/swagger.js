@@ -740,7 +740,7 @@ const swaggerDocument = {
     '/api/eventos': {
       get: {
         summary: 'Calendario del club',
-        description: 'Eventos que caen en el rango (también los que empezaron antes y siguen), por fecha. Sin rango, desde hoy hasta dentro de un año. Los borradores solo los ve la dirección.',
+        description: 'Eventos que caen en el rango (también los que empezaron antes y siguen), por fecha. Sin rango, desde hoy hasta dentro de un año. Los borradores los ven la dirección y el secretario. Dice quién es el secretario y si quien pide puede cargar eventos.',
         tags: ['Eventos'],
         security: [{ bearerAuth: [] }],
         parameters: [
@@ -748,17 +748,16 @@ const swaggerDocument = {
           { name: 'hasta', in: 'query', required: false, schema: { type: 'string', example: '2026-12-31' }, description: 'Hasta 400 días después de desde' }
         ],
         responses: {
-          200: { description: 'desde, hasta, hoy y eventos: id, titulo, descripcion, fecha_inicio, fecha_fin, lugar, estado, solo_personal, unidad, autor_nombre' },
+          200: { description: 'desde, hasta, hoy, secretario (o null), puede_cargar y eventos: id, titulo, descripcion, fecha_inicio, fecha_fin, lugar, estado, solo_personal, unidad, autor_nombre' },
           400: { description: 'Rango inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
           403: { description: 'Solo consejeros y dirección' },
           500: { description: 'Error interno del servidor' }
         }
-      }
-    },
-    '/api/director/eventos': {
+      },
       post: {
         summary: 'Crear un evento',
+        description: 'Lo carga el secretario. La dirección puede solo mientras no haya secretario.',
         tags: ['Eventos'],
         security: [{ bearerAuth: [] }],
         requestBody: {
@@ -782,13 +781,13 @@ const swaggerDocument = {
           201: { description: 'Evento creado' },
           400: { description: 'Datos inválidos' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'No es el secretario (o es la dirección y hay secretario)' },
           404: { description: 'La unidad no existe' },
           500: { description: 'Error interno del servidor' }
         }
       }
     },
-    '/api/director/eventos/{id}': {
+    '/api/eventos/{id}': {
       patch: {
         summary: 'Editar, publicar o cancelar un evento',
         description: 'Se mandan solo los campos que cambian.',
@@ -815,7 +814,7 @@ const swaggerDocument = {
           200: { description: 'Evento actualizado' },
           400: { description: 'Datos inválidos o sin cambios' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'No es el secretario (o es la dirección y hay secretario)' },
           404: { description: 'El evento o la unidad no existen' },
           500: { description: 'Error interno del servidor' }
         }
@@ -829,7 +828,7 @@ const swaggerDocument = {
           200: { description: 'Evento borrado' },
           400: { description: 'Identificador inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
-          403: { description: 'El usuario no es director' },
+          403: { description: 'No es el secretario (o es la dirección y hay secretario)' },
           404: { description: 'El evento no existe' },
           500: { description: 'Error interno del servidor' }
         }

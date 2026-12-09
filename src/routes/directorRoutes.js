@@ -34,7 +34,6 @@ const {
   requireVerTesoreria,
   requireCargarTesoreria
 } = require('../controllers/tesoreriaController');
-const { crearEvento, editarEvento, borrarEvento } = require('../controllers/eventosController');
 
 const router = express.Router();
 
@@ -83,9 +82,6 @@ router.post('/tesoreria/movimientos', ...cargarTesoreria, crearMovimiento);
 router.patch('/tesoreria/movimientos/:id', ...cargarTesoreria, editarMovimiento);
 router.delete('/tesoreria/movimientos/:id', ...cargarTesoreria, borrarMovimiento);
 
-// Eventos del club: los carga la dirección; el calendario está en /api/eventos.
-router.post('/eventos', ...soloDireccion, crearEvento);
-router.patch('/eventos/:id', ...soloDireccion, editarEvento);
-router.delete('/eventos/:id', ...soloDireccion, borrarEvento);
+// Los eventos del club los carga el secretario: ver /api/eventos (eventosRoutes).
 
 module.exports = router;
