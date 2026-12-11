@@ -1,6 +1,6 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS clases_completadas, movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
   solicitudes_registro, recuperaciones_contrasena, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -253,6 +253,22 @@ CREATE TABLE recursos_biblioteca (
     subido_por INT,
     CONSTRAINT fk_recursos_subido_por
       FOREIGN KEY (subido_por) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE clases_completadas (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    usuario_id INT NOT NULL,
+    clase_id INT NOT NULL,
+    anio SMALLINT NOT NULL,
+    registrado_por INT,
+    registrado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_clases_completadas (usuario_id, clase_id),
+    CONSTRAINT fk_clases_completadas_usuario
+      FOREIGN KEY (usuario_id) REFERENCES usuarios(id) ON DELETE CASCADE,
+    CONSTRAINT fk_clases_completadas_clase
+      FOREIGN KEY (clase_id) REFERENCES clases(id) ON DELETE CASCADE,
+    CONSTRAINT fk_clases_completadas_registrado_por
+      FOREIGN KEY (registrado_por) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE asistencia (

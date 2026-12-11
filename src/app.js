@@ -18,6 +18,7 @@ const asistenciaRoutes = require('./routes/asistenciaRoutes');
 const puntosRoutes = require('./routes/puntosRoutes');
 const usuariosRoutes = require('./routes/usuariosRoutes');
 const eventosRoutes = require('./routes/eventosRoutes');
+const perfilRoutes = require('./routes/perfilRoutes');
 
 const app = express();
 // En producción el servidor está detrás del proxy del hosting (para leer bien la IP de quien pide).
@@ -66,6 +67,7 @@ app.use('/api/puntos', puntosRoutes);
 app.use('/api/especialidades', especialidadesRoutes);
 app.use('/api/usuarios', usuariosRoutes);
 app.use('/api/eventos', eventosRoutes);
+app.use('/api/perfiles', perfilRoutes);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
