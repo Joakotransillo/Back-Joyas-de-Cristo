@@ -253,9 +253,21 @@ const obtenerMetricas = async (req, res) => {
       `SELECT
         (SELECT COUNT(*) FROM usuarios WHERE rol = 'CONSEJERO' AND estado = 'ACTIVO') AS consejeros,
         (SELECT COUNT(*) FROM solicitudes_registro WHERE estado = 'PENDIENTE') AS solicitudes_pendientes,
-        (SELECT COUNT(*) FROM especialidades_usuario AS eu
-         JOIN usuarios AS u ON u.id = eu.usuario_id AND u.estado = 'ACTIVO') AS especialidades_completadas,
-        (SELECT COUNT(*) FROM progreso_cuadernillo) AS requisitos_firmados`
+        (SELECT COUNT(DISTINCT eu.usuario_id) FROM especialidades_usuario AS eu
+         JOIN usuarios AS u ON u.id = eu.usuario_id AND u.rol = 'CONQUISTADOR' AND u.estado = 'ACTIVO') AS con_especialidad,
+        (SELECT COUNT(DISTINCT cc.usuario_id) FROM clases_completadas AS cc
+         JOIN usuarios AS u ON u.id = cc.usuario_id AND u.rol = 'CONQUISTADOR' AND u.estado = 'ACTIVO'
+         WHERE cc.anio = YEAR(CURDATE())) AS investidos_anio`
+    );
+
+    // Asistencia del año: de todos los registros de chicos activos, qué parte estuvo presente.
+    const anio = new Date().getFullYear();
+    const [[asistenciaAnio]] = await pool.execute(
+      `SELECT COUNT(*) AS registros, COALESCE(SUM(a.presente), 0) AS presentes
+       FROM asistencia AS a
+       JOIN usuarios AS u ON u.id = a.usuario_id AND u.rol = 'CONQUISTADOR' AND u.estado = 'ACTIVO'
+       WHERE a.fecha BETWEEN ? AND ?`,
+      [`${anio}-01-01`, `${anio}-12-31`]
     );
 
     // Últimos 8 días con asistencia cargada, del más viejo al más nuevo.
@@ -285,9 +297,17 @@ const obtenerMetricas = async (req, res) => {
         consejeros: Number(contadores.consejeros),
         unidades: unidades.length,
         solicitudes_pendientes: Number(contadores.solicitudes_pendientes),
-        especialidades_completadas: Number(contadores.especialidades_completadas),
-        requisitos_firmados: Number(contadores.requisitos_firmados),
-        avance_promedio: resumirGrupo(avances).avance_promedio
+        avance_promedio: resumirGrupo(avances).avance_promedio,
+        // Porcentajes sobre los conquistadores activos (null si todavía no hay con qué calcularlos).
+        asistencia_anio: Number(asistenciaAnio.registros) > 0
+          ? Math.round((Number(asistenciaAnio.presentes) / Number(asistenciaAnio.registros)) * 100)
+          : null,
+        con_especialidad: totalConquistadores > 0
+          ? Math.round((Number(contadores.con_especialidad) / totalConquistadores) * 100)
+          : null,
+        investidos_anio: totalConquistadores > 0
+          ? Math.round((Number(contadores.investidos_anio) / totalConquistadores) * 100)
+          : null
       },
       por_unidad: [
         ...unidades.map((unidad) => ({

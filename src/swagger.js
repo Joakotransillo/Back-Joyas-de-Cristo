@@ -787,6 +787,52 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/perfiles/{id}': {
+      get: {
+        summary: 'Perfil de una persona: datos, clases completadas y especialidades',
+        description: 'Cada uno ve el suyo; la dirección, el de cualquiera; un consejero, el de los chicos activos de su clase. Sin permiso responde 404. `clases` trae todas las clases con `completada` y `anio`.',
+        tags: ['Perfil'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'usuario, es_propio, puede_marcar_clases, clases y especialidades' },
+          400: { description: 'Identificador inválido' },
+          404: { description: 'No existe o no se puede ver' }
+        }
+      }
+    },
+    '/api/perfiles/{id}/clases/{claseId}': {
+      put: {
+        summary: 'Marca una clase como completada (investidura)',
+        description: 'Solo la dirección. Body: { anio } entre 1950 y el año actual. Si ya estaba, corrige el año.',
+        tags: ['Perfil'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'claseId', in: 'path', required: true, schema: { type: 'integer' } }
+        ],
+        responses: {
+          200: { description: 'Clase marcada' },
+          400: { description: 'Año o identificadores inválidos' },
+          403: { description: 'No es la dirección' },
+          404: { description: 'No existe la persona o la clase' }
+        }
+      },
+      delete: {
+        summary: 'Quita una clase completada',
+        tags: ['Perfil'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'integer' } },
+          { name: 'claseId', in: 'path', required: true, schema: { type: 'integer' } }
+        ],
+        responses: {
+          200: { description: 'Clase quitada' },
+          403: { description: 'No es la dirección' },
+          404: { description: 'No existe la persona o la clase' }
+        }
+      }
+    },
     '/api/eventos/{id}': {
       patch: {
         summary: 'Editar, publicar o cancelar un evento',
