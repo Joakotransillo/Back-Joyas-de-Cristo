@@ -1,0 +1,109 @@
+-- Nudos y amarras - Avanzado (AR099): el punto 7 venía del escaneo con las dos columnas mezcladas
+-- y el cuadro pegado al final como si fuera el nudo 96. Se reescribe la lista en orden, un nudo por viñeta,
+-- y el cuadro pasa a ser el punto 8. No toca el desarrollo cargado de esos puntos.
+SET NAMES utf8mb4;
+
+UPDATE preguntas_especialidad
+SET pregunta = 'Hacer de memoria por lo menos 40 de los siguientes nudos, diciéndole al evaluador el nombre, para qué sirve y sus limitaciones. Hacer un informe describiendo cada uno, para qué sirve y las situaciones en las que debe usarse:
+- Simple
+- Simple con gaza
+- Llano
+- Falso
+- Llano con lazo
+- Llano andino (con cotes de seguridad)
+- Vuelta de escota
+- Vuelta de escota con lazo
+- Vuelta de ballestrinque
+- Vuelta de ballestrinque doble
+- Nudo corredizo
+- Nudo de empaquetador/ocho corredizo
+- Margarita
+- Margarita con bloqueo
+- Ancla
+- Pescador
+- Pescador doble
+- Ocho
+- Trenzado en ocho
+- Ocho con seno u ocho doble
+- Nueve
+- Nueve doble
+- Vuelta de braza
+- Fugitivo
+- As de guía
+- As de guía doble
+- Vuelta redonda con dos cotes
+- Nudo de la horca
+- Fraile
+- Balso por seno
+- Silla de bombero
+- Eslingado de botella o freno de caballo
+- Camionero
+- Cirujano
+- Cirujano doble
+- Arnés de hombre
+- Espeque/galera
+- Nudo del medio/nudo de estribo
+- Roseta
+- Encapilladura simple
+- Nudo de barril
+- Zarpa de gato
+- SHCK, medio nudo chino
+- Torniquete español
+- Presilla de alondra
+- Grupo calabrote/carrick/ordinario/nudo de ajuste
+- Nudo Josefina
+- Nudo Victoria
+- Encuadernador
+- Corona china/nudo cuadrado
+- Nudo corbata
+- Nudo cinta o nudo de agua
+- Vuelta sobre cabo
+- Mariposa
+- Cadena
+- Margarita española
+- Prusik
+- Falcaceo simple
+- Falcaceo americano
+- Falcaceo occidental, falcaceo en medias vueltas mordidas
+- Nudo dinámico/media vuelta de ballestrinque/nudo UIAA/nudo HMS (Halbmastwurfsicherung)
+- Nudo dinámico/media vuelta de ballestrinque/nudo UIAA/nudo HMS (Halbmastwurfsicherung) doble
+- Tensor de carpa
+- Nudo en cadena
+- Nudo de amarrar
+- Nudo de andamio/eslingado de andamio
+- Vuelta de Machard
+- Trenza de medio nudo cuadrado o retorcido
+- Unión de as de guía
+- As de guía corredizo
+- Cote corredizo
+- Cote de pescador con burel o cazonete/lazada encabillada
+- Cote sobre un objeto
+- Nudo de sangre
+- Nudo de estacha
+- Doble lazo corredizo (nudo de atar zapatos)
+- Nudo de arriero
+- Buntline
+- Nudo de atesar
+- Cazador o Hunter
+- Nudo estibador
+- Piña de rosa simple
+- Nudo de los enamorados
+- Amor perfecto
+- Vuelta de gancho
+- Vuelta de gancho doble
+- Cote asegurado/vuelta apretada
+- Nudo diamante
+- Vuelta de driza simple
+- Cabeza de turco
+- Trenza de cabello
+- Nudo "Costeleta" (costillas)
+- Ritual del indio/corona de tres partes
+- Nudo trébol/corona de cuatro partes
+- Nudo Viuda negra
+- Nudo Niño'
+WHERE numero = 7 AND especialidad_id = (SELECT id FROM especialidades WHERE codigo = 'AR099');
+
+INSERT INTO preguntas_especialidad (especialidad_id, numero, pregunta)
+SELECT id, 8, 'Hacer un cuadro que contenga por lo menos 50 nudos, cinco amarras y cinco nudos decorativos.'
+FROM especialidades WHERE codigo = 'AR099'
+ON DUPLICATE KEY UPDATE pregunta = VALUES(pregunta);
