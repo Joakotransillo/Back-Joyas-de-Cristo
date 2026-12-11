@@ -263,7 +263,6 @@ CREATE TABLE asistencia (
     biblia BOOLEAN NOT NULL DEFAULT FALSE,
     panuelo BOOLEAN NOT NULL DEFAULT FALSE,
     cuota BOOLEAN NOT NULL DEFAULT FALSE,
-    tarea BOOLEAN NOT NULL DEFAULT FALSE,
     registrado_por INT,
     registrado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_asistencia_usuario_fecha (usuario_id, fecha),

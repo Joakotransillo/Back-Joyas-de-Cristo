@@ -130,7 +130,7 @@ const obtenerFichaDeConquistador = async (req, res) => {
         [conquistadorId]
       ),
       pool.execute(
-        `SELECT fecha, presente, biblia, cuota, panuelo, tarea
+        `SELECT fecha, presente, biblia, cuota, panuelo
          FROM asistencia
          WHERE usuario_id = ?
          ORDER BY fecha DESC
@@ -185,8 +185,7 @@ const obtenerFichaDeConquistador = async (req, res) => {
       presente: Boolean(fila.presente),
       biblia: Boolean(fila.biblia),
       cuota: Boolean(fila.cuota),
-      panuelo: Boolean(fila.panuelo),
-      tarea: Boolean(fila.tarea)
+      panuelo: Boolean(fila.panuelo)
     }));
 
     return res.json({

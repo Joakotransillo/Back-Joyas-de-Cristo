@@ -1021,10 +1021,49 @@ const swaggerDocument = {
         responses: { 200: { description: 'Página quitada' }, 404: { description: 'No existe la página' } }
       }
     },
+    '/api/secretaria/asistencia': {
+      get: {
+        summary: 'Planilla de un sábado con todos los conquistadores activos',
+        description: 'La toman la dirección y el secretario. Ordenada por unidad y nombre, con lo ya cargado en `registro` (o null).',
+        tags: ['Asistencia'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'fecha', in: 'query', required: true, schema: { type: 'string', example: '2026-12-12' } }],
+        responses: {
+          200: { description: 'fecha, guardada y conquistadores (id, nombre_completo, foto_version, clase, unidad, registro)' },
+          400: { description: 'Fecha inválida o futura' },
+          403: { description: 'No es la dirección ni el secretario' }
+        }
+      },
+      post: {
+        summary: 'Guarda o corrige la asistencia de un sábado',
+        description: 'Body: { fecha, registros: [{ conquistador_id, presente, biblia, cuota, panuelo }] }. Si no vino, las marcas quedan en falso.',
+        tags: ['Asistencia'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'guardados y presentes' },
+          400: { description: 'Datos inválidos o conquistadores inactivos' },
+          403: { description: 'No es la dirección ni el secretario' }
+        }
+      }
+    },
+    '/api/consejero/asistencia': {
+      get: {
+        summary: 'Asistencia de la clase del consejero (solo ver)',
+        description: 'Porcentaje del año de cada chico (sobre los sábados en que se le tomó lista) y de la clase, últimos 8 sábados y faltas seguidas.',
+        tags: ['Asistencia'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'anio', in: 'query', required: false, schema: { type: 'integer', example: 2026 } }],
+        responses: {
+          200: { description: 'anio, clase, ultima_fecha, porcentaje_clase (o null) y conquistadores' },
+          400: { description: 'El año no es válido' },
+          409: { description: 'El consejero todavía no tiene clase' }
+        }
+      }
+    },
     '/api/puntos': {
       get: {
         summary: 'Ranking de puntos de asistencia del año',
-        description: 'Presente vale 1 y Biblia, cuota, pañuelo y tarea valen 0,5 cada una. Individual (conquistadores activos, con empates que comparten puesto) y por unidad (promedio por integrante). Dirección y consejeros reciben `individual`; un conquistador recibe `yo` (sus puntos, su puesto y su unidad) y `individual` en null.',
+        description: 'Presente vale 1 y Biblia, cuota y pañuelo valen 0,5 cada una. Individual (conquistadores activos, con empates que comparten puesto) y por unidad (promedio por integrante). Dirección y consejeros reciben `individual`; un conquistador recibe `yo` (sus puntos, su puesto y su unidad) y `individual` en null.',
         tags: ['Asistencia'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'anio', in: 'query', required: false, schema: { type: 'integer', example: 2026 }, description: 'Por defecto, el año actual' }],

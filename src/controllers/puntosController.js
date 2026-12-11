@@ -1,10 +1,10 @@
 const pool = require('../config/db');
 const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 
-// Puntos de la asistencia: presente vale 1 y cada marca (Biblia, cuota, pañuelo, tarea) vale 0,5.
+// Puntos de la asistencia: presente vale 1 y cada marca (Biblia, cuota, pañuelo) vale 0,5.
 // Las marcas solo se guardan si el chico vino (asistenciaController), así que no hace falta volver a chequearlo.
 // Se cuenta en medios puntos para no sumar decimales: presente = 2 medios, cada marca = 1.
-const MARCAS = ['biblia', 'cuota', 'panuelo', 'tarea'];
+const MARCAS = ['biblia', 'cuota', 'panuelo'];
 const VALORES = { presente: 1, marca: 0.5 };
 
 const anioActual = () => new Date().getFullYear();

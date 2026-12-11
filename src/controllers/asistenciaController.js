@@ -3,7 +3,7 @@ const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 const { claseDelConsejero } = require('./claseDelConsejero');
 
 // Lo que se marca de cada chico. Solo cuenta si estuvo presente (ver puntosController).
-const CAMPOS = ['presente', 'biblia', 'cuota', 'panuelo', 'tarea'];
+const CAMPOS = ['presente', 'biblia', 'cuota', 'panuelo'];
 const MAX_REGISTROS = 300;
 
 const crearError = (status, mensaje) => Object.assign(new Error(mensaje), { status });
@@ -19,65 +19,33 @@ function fechaValida(valor) {
 }
 
 /**
- * Decide qué grupo puede ver o cargar el usuario:
- * el consejero, los chicos de la clase que guía (de cualquier unidad);
- * secretaría y dirección, la unidad que pidan (o la primera).
- * Devuelve { unidad, clase, columna }: columna es por dónde se filtra a los chicos.
- */
-async function resolverGrupo(conexion, auth, unidadPedida) {
-  if (auth.rol === 'CONSEJERO') {
-    if (unidadPedida) throw crearError(403, 'Solo podés tomar asistencia de tu clase');
-    const clase = await claseDelConsejero(conexion, auth.userId);
-    return { unidad: null, clase, columna: 'clase_actual_id', id: clase.id };
-  }
-
-  const [filas] = unidadPedida
-    ? await conexion.execute('SELECT id, nombre FROM unidades WHERE id = ?', [unidadPedida])
-    : await conexion.execute('SELECT id, nombre FROM unidades ORDER BY nombre LIMIT 1');
-  if (filas.length === 0) {
-    throw crearError(unidadPedida ? 404 : 409, unidadPedida ? 'La unidad no existe' : 'Todavía no hay unidades cargadas');
-  }
-  return { unidad: filas[0], clase: null, columna: 'unidad_id', id: filas[0].id };
-}
-
-/**
- * GET /api/secretaria/asistencia?fecha=AAAA-MM-DD&unidad_id=N
- * Planilla de una unidad (o de la clase del consejero) para una fecha, con lo que ya se haya cargado.
+ * GET /api/secretaria/asistencia?fecha=AAAA-MM-DD
+ * Planilla de un sábado con todos los conquistadores activos (por unidad y nombre) y lo que ya se cargó.
+ * La toman la dirección y el secretario; los consejeros ven el resumen de su clase (resumenDeMiClase).
  */
 const obtenerAsistencia = async (req, res) => {
   const fecha = req.query.fecha;
   if (!fechaValida(fecha)) {
     return res.status(400).json({ mensaje: 'Indicá una fecha válida (AAAA-MM-DD) que no sea futura' });
   }
-  const unidadPedida = req.query.unidad_id ? Number(req.query.unidad_id) : null;
-  if (unidadPedida !== null && (!Number.isSafeInteger(unidadPedida) || unidadPedida < 1)) {
-    return res.status(400).json({ mensaje: 'La unidad no es válida' });
-  }
 
   try {
-    const grupo = await resolverGrupo(pool, req.auth, unidadPedida);
-
     const [filas] = await pool.execute(
       `SELECT
         c.id, c.nombre_completo,
         cl.nombre AS clase_nombre, cl.color_insignia,
         un.id AS unidad_id, un.nombre AS unidad_nombre,
-        a.presente, a.biblia, a.cuota, a.panuelo, a.tarea,
+        a.presente, a.biblia, a.cuota, a.panuelo,
         ${FOTO_VERSION_SQL}
       FROM usuarios AS c
       LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = c.id
       LEFT JOIN clases AS cl ON cl.id = c.clase_actual_id
       LEFT JOIN unidades AS un ON un.id = c.unidad_id
       LEFT JOIN asistencia AS a ON a.usuario_id = c.id AND a.fecha = ?
-      WHERE c.${grupo.columna} = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
-      ORDER BY c.nombre_completo, c.id`,
-      [fecha, grupo.id]
+      WHERE c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
+      ORDER BY un.nombre IS NULL, un.nombre, c.nombre_completo, c.id`,
+      [fecha]
     );
-
-    let unidades = [];
-    if (req.auth.rol !== 'CONSEJERO') {
-      [unidades] = await pool.execute('SELECT id, nombre FROM unidades ORDER BY nombre');
-    }
 
     const conquistadores = filas.map((fila) => ({
       id: fila.id,
@@ -92,14 +60,10 @@ const obtenerAsistencia = async (req, res) => {
 
     return res.json({
       fecha,
-      unidad: grupo.unidad,
-      clase: grupo.clase,
-      unidades,
       guardada: conquistadores.some((item) => item.registro !== null),
       conquistadores
     });
   } catch (error) {
-    if (error.status) return res.status(error.status).json({ mensaje: error.message });
     console.error('Error en GET /api/secretaria/asistencia:', error);
     return res.status(500).json({ mensaje: 'Error interno del servidor' });
   }
@@ -107,9 +71,8 @@ const obtenerAsistencia = async (req, res) => {
 
 /**
  * POST /api/secretaria/asistencia
- * Body: { fecha, unidad_id?, registros: [{ conquistador_id, presente, biblia, cuota, panuelo, tarea }] }
- * Guarda (o corrige) la asistencia de una unidad (o de la clase del consejero).
- * Si no estuvo presente, el resto queda en falso.
+ * Body: { fecha, registros: [{ conquistador_id, presente, biblia, cuota, panuelo }] }
+ * Guarda (o corrige) la asistencia de un sábado. Si no estuvo presente, el resto queda en falso.
  */
 const guardarAsistencia = async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -133,13 +96,8 @@ const guardarAsistencia = async (req, res) => {
     }
     vistos.add(registro.conquistador_id);
     if (CAMPOS.some((campo) => registro[campo] !== undefined && typeof registro[campo] !== 'boolean')) {
-      return res.status(400).json({ mensaje: 'Presente, Biblia, cuota, pañuelo y tarea deben ser verdadero o falso' });
+      return res.status(400).json({ mensaje: 'Presente, Biblia, cuota y pañuelo deben ser verdadero o falso' });
     }
-  }
-
-  const unidadPedida = body.unidad_id === undefined || body.unidad_id === null ? null : Number(body.unidad_id);
-  if (unidadPedida !== null && (!Number.isSafeInteger(unidadPedida) || unidadPedida < 1)) {
-    return res.status(400).json({ mensaje: 'La unidad no es válida' });
   }
 
   let conexion;
@@ -149,18 +107,15 @@ const guardarAsistencia = async (req, res) => {
     await conexion.beginTransaction();
     transaccion = true;
 
-    const grupo = await resolverGrupo(conexion, req.auth, unidadPedida);
     const ids = [...vistos];
     const [miembros] = await conexion.execute(
       `SELECT id FROM usuarios
        WHERE id IN (${ids.map(() => '?').join(', ')})
-         AND ${grupo.columna} = ? AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'`,
-      [...ids, grupo.id]
+         AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'`,
+      ids
     );
     if (miembros.length !== ids.length) {
-      throw crearError(400, grupo.clase
-        ? 'Uno o más conquistadores no son de tu clase o no están activos'
-        : 'Uno o más conquistadores no pertenecen a la unidad o no están activos');
+      throw crearError(400, 'Uno o más conquistadores no existen o no están activos');
     }
 
     const valores = body.registros.map((registro) => {
@@ -172,20 +127,18 @@ const guardarAsistencia = async (req, res) => {
         presente && registro.biblia === true,
         presente && registro.cuota === true,
         presente && registro.panuelo === true,
-        presente && registro.tarea === true,
         req.auth.userId
       ];
     });
 
     await conexion.query(
-      `INSERT INTO asistencia (usuario_id, fecha, presente, biblia, cuota, panuelo, tarea, registrado_por)
+      `INSERT INTO asistencia (usuario_id, fecha, presente, biblia, cuota, panuelo, registrado_por)
        VALUES ?
        ON DUPLICATE KEY UPDATE
          presente = VALUES(presente),
          biblia = VALUES(biblia),
          cuota = VALUES(cuota),
          panuelo = VALUES(panuelo),
-         tarea = VALUES(tarea),
          registrado_por = VALUES(registrado_por)`,
       [valores]
     );
@@ -196,8 +149,6 @@ const guardarAsistencia = async (req, res) => {
     return res.json({
       mensaje: 'Asistencia guardada',
       fecha: body.fecha,
-      unidad: grupo.unidad,
-      clase: grupo.clase,
       guardados: valores.length,
       presentes: valores.filter((valor) => valor[2]).length
     });
@@ -211,4 +162,84 @@ const guardarAsistencia = async (req, res) => {
   }
 };
 
-module.exports = { obtenerAsistencia, guardarAsistencia };
+const ULTIMOS_SABADOS = 8;
+const porcentaje = (parte, total) => (total > 0 ? Math.round((parte / total) * 100) : null);
+
+/**
+ * GET /api/consejero/asistencia?anio=AAAA
+ * Lo que ve el consejero de su clase (sin poder cargar): el porcentaje del año de cada chico y de la clase,
+ * los últimos sábados y cuántos viene faltando seguido. El porcentaje es sobre los sábados en que se le tomó
+ * lista a ese chico, así no se perjudica a quien entró a mitad de año.
+ */
+const resumenDeMiClase = async (req, res) => {
+  const actual = new Date().getFullYear();
+  const anio = req.query.anio === undefined ? actual : Number(req.query.anio);
+  if (!Number.isInteger(anio) || anio < 2000 || anio > actual + 1) {
+    return res.status(400).json({ mensaje: 'El año no es válido' });
+  }
+
+  try {
+    const clase = await claseDelConsejero(pool, req.auth.userId);
+    const [chicos] = await pool.execute(
+      `SELECT c.id, c.nombre_completo, un.id AS unidad_id, un.nombre AS unidad_nombre, ${FOTO_VERSION_SQL}
+       FROM usuarios AS c
+       LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = c.id
+       LEFT JOIN unidades AS un ON un.id = c.unidad_id
+       WHERE c.clase_actual_id = ? AND c.rol = 'CONQUISTADOR' AND c.estado = 'ACTIVO'
+       ORDER BY c.nombre_completo, c.id`,
+      [clase.id]
+    );
+
+    const porChico = new Map(chicos.map((chico) => [chico.id, []]));
+    if (chicos.length > 0) {
+      const [registros] = await pool.query(
+        `SELECT usuario_id, DATE_FORMAT(fecha, '%Y-%m-%d') AS fecha, presente
+         FROM asistencia
+         WHERE usuario_id IN (?) AND fecha BETWEEN ? AND ?
+         ORDER BY fecha DESC`,
+        [[...porChico.keys()], `${anio}-01-01`, `${anio}-12-31`]
+      );
+      for (const registro of registros) porChico.get(registro.usuario_id).push(registro);
+    }
+
+    let presentesClase = 0;
+    let registrosClase = 0;
+    const conquistadores = chicos.map((chico) => {
+      const lista = porChico.get(chico.id);
+      const presentes = lista.filter((dia) => dia.presente).length;
+      presentesClase += presentes;
+      registrosClase += lista.length;
+      const primeraPresencia = lista.findIndex((dia) => dia.presente);
+      return {
+        id: chico.id,
+        nombre_completo: chico.nombre_completo,
+        foto_version: fotoVersion(chico),
+        unidad: chico.unidad_id === null ? null : { id: chico.unidad_id, nombre: chico.unidad_nombre },
+        presentes,
+        sabados: lista.length,
+        porcentaje: porcentaje(presentes, lista.length),
+        faltas_seguidas: primeraPresencia === -1 ? lista.length : primeraPresencia,
+        ultimos: lista.slice(0, ULTIMOS_SABADOS).reverse().map((dia) => ({ fecha: dia.fecha, presente: Boolean(dia.presente) }))
+      };
+    });
+
+    const [[{ ultima }]] = await pool.execute(
+      'SELECT DATE_FORMAT(MAX(fecha), \'%Y-%m-%d\') AS ultima FROM asistencia WHERE fecha BETWEEN ? AND ?',
+      [`${anio}-01-01`, `${anio}-12-31`]
+    );
+
+    return res.json({
+      anio,
+      clase,
+      ultima_fecha: ultima,
+      porcentaje_clase: porcentaje(presentesClase, registrosClase),
+      conquistadores
+    });
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({ mensaje: error.message });
+    console.error('Error en GET /api/consejero/asistencia:', error);
+    return res.status(500).json({ mensaje: 'Error interno del servidor' });
+  }
+};
+
+module.exports = { obtenerAsistencia, guardarAsistencia, resumenDeMiClase };
