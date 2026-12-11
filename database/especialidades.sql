@@ -7009,7 +7009,104 @@ r) Cabeza de Turco de tres cordones cuatro vueltas
 s) Tejido telar
 t) Esterilla cuadrada o de marco
 u) Esterilla encapilladura doble'),
-((SELECT id FROM especialidades WHERE codigo = 'AR099'), 7, 'Hacer de memoria por lo menos 40 de los siguientes nudos diciendo el nombre al evaluador, para qué sirve y sus limitaciones. Hacer un informe describiendo cada uno, para que sirve y las situaciones en las que debe usarse. 1) Simple 42) Zarpa de gato 2) Simple con gaza 43) SHCK, medio Nudo Chino 3) Llano 44) Torniquete español 4) Falso 44) Presilla de alondra S) Llano con lazo 4S) Grupo Calabrote/carrik/ordinario/ 6) Llano andino (con cotes de seguridad) nudo de ajuste 7) Vuelta de escota 46) Nudo Josefina 8) Vuelta de escota con lazo 47) Nudo Victoria 9) Vuelta de ballestrinque 48) Encuadernador 10) Vuelta de ballestrinque doble 49) Corona China/Nudo cuadrado 11) Nudo Corredizo SO) Nudo corbata 12) Nudo de empaquetador/ocho corredizo S1) Nudo cinta o nudo de agua 13) Margarita S2) Vuelta sobre cabo 14) Margarita con bloqueo S3) Mariposa 1 S) Ancla S4) Cadena 16) Pescador SS) Margarita Española 17) Pescador doble S6) Prusik 18) Ocho S7) Falcaceo simple 19) Trenzado en ocho S8) Falcaceo americano 20) Ocho con seno (o) u ocho doble S9) Falcaceo Occidental, Falcaceo en 21) Nueve medias vueltas mordías 22) Nueve doble 60) Nudo dinámico/media vuelta de 23) Vuelta de braza ballestrinque/Nudo UIAA/Nudo HMS 24) Fugitivo (Halbmastwurfsicherung,) 2S) As de guía 61) Nudo dinámico/media vuelta de 26) As de guía doble ballestrinque/Nudo UIAA/Nudo HMS 27) Vuelta Redonda con dos cotes (Halbmastwurfsicherung,) doble 28) Nudo de la horca 62) Tensor de carpa 29) Fraile 63) Nudo en cadena 30) Balso por seno 64) Nudo de amarrar 31) Silla de bombero 6S) Nudo de andamio/Eslingado de 32) Eslingado de botella o freno de caballo andamio 33) Camionero 66) Vuelta de Machard 34) Cirujano 67) Trenza medio nudo cuadrado o 3S) Cirujano doble retorcido 36) Arnés de hombre 68) Unión de As de guía 37) Espeque/galera 69) As de guía corredizo 38) Nudo del medio/nudo de estribo 70) Cote corredizo 39) Roseta 71) Cote de pescador con burel o 40) Encapilladura simple 41) Nudo de barril cazonete/ lazada encabillada 72) Cote sobre un objeto 73) Nudo de sangre 74) Nudo de estacha 75) Doble lazo corredizo (nudo de atar zapatos) 76) Nudo (se) de arriero 77) Buntline 78) Nudo de atesar 79) Cazador o Hunter 80) Nudo estibador 81) Piña de rosa simple 82) Nudo de los enamorados 83) Amor perfecto 84) Vuelta de gancho 85) Vuelta de gancho doble 86) Cote asegurado/Vuelta apretada 87) Nudo diamante 88) Vuelta de driza simple 89) Cabeza de turco 90) Trenza de cabello 91) Nudo "Costeleta" (costillas) 92) Ritual del indio/corona de tres partes 93) Nudo trébol/Corona de cuatro partes 94) Nudo Viuda negra 95) Nudo Niño 96) Hacer un cuadro que contenga por lo menos 50 nudos, cinco amarras y cinco nudos decorativos.'),
+((SELECT id FROM especialidades WHERE codigo = 'AR099'), 7, 'Hacer de memoria por lo menos 40 de los siguientes nudos, diciéndole al evaluador el nombre, para qué sirve y sus limitaciones. Hacer un informe describiendo cada uno, para qué sirve y las situaciones en las que debe usarse:
+- Simple
+- Simple con gaza
+- Llano
+- Falso
+- Llano con lazo
+- Llano andino (con cotes de seguridad)
+- Vuelta de escota
+- Vuelta de escota con lazo
+- Vuelta de ballestrinque
+- Vuelta de ballestrinque doble
+- Nudo corredizo
+- Nudo de empaquetador/ocho corredizo
+- Margarita
+- Margarita con bloqueo
+- Ancla
+- Pescador
+- Pescador doble
+- Ocho
+- Trenzado en ocho
+- Ocho con seno u ocho doble
+- Nueve
+- Nueve doble
+- Vuelta de braza
+- Fugitivo
+- As de guía
+- As de guía doble
+- Vuelta redonda con dos cotes
+- Nudo de la horca
+- Fraile
+- Balso por seno
+- Silla de bombero
+- Eslingado de botella o freno de caballo
+- Camionero
+- Cirujano
+- Cirujano doble
+- Arnés de hombre
+- Espeque/galera
+- Nudo del medio/nudo de estribo
+- Roseta
+- Encapilladura simple
+- Nudo de barril
+- Zarpa de gato
+- SHCK, medio nudo chino
+- Torniquete español
+- Presilla de alondra
+- Grupo calabrote/carrick/ordinario/nudo de ajuste
+- Nudo Josefina
+- Nudo Victoria
+- Encuadernador
+- Corona china/nudo cuadrado
+- Nudo corbata
+- Nudo cinta o nudo de agua
+- Vuelta sobre cabo
+- Mariposa
+- Cadena
+- Margarita española
+- Prusik
+- Falcaceo simple
+- Falcaceo americano
+- Falcaceo occidental, falcaceo en medias vueltas mordidas
+- Nudo dinámico/media vuelta de ballestrinque/nudo UIAA/nudo HMS (Halbmastwurfsicherung)
+- Nudo dinámico/media vuelta de ballestrinque/nudo UIAA/nudo HMS (Halbmastwurfsicherung) doble
+- Tensor de carpa
+- Nudo en cadena
+- Nudo de amarrar
+- Nudo de andamio/eslingado de andamio
+- Vuelta de Machard
+- Trenza de medio nudo cuadrado o retorcido
+- Unión de as de guía
+- As de guía corredizo
+- Cote corredizo
+- Cote de pescador con burel o cazonete/lazada encabillada
+- Cote sobre un objeto
+- Nudo de sangre
+- Nudo de estacha
+- Doble lazo corredizo (nudo de atar zapatos)
+- Nudo de arriero
+- Buntline
+- Nudo de atesar
+- Cazador o Hunter
+- Nudo estibador
+- Piña de rosa simple
+- Nudo de los enamorados
+- Amor perfecto
+- Vuelta de gancho
+- Vuelta de gancho doble
+- Cote asegurado/vuelta apretada
+- Nudo diamante
+- Vuelta de driza simple
+- Cabeza de turco
+- Trenza de cabello
+- Nudo "Costeleta" (costillas)
+- Ritual del indio/corona de tres partes
+- Nudo trébol/corona de cuatro partes
+- Nudo Viuda negra
+- Nudo Niño'),
+((SELECT id FROM especialidades WHERE codigo = 'AR099'), 8, 'Hacer un cuadro que contenga por lo menos 50 nudos, cinco amarras y cinco nudos decorativos.'),
 ((SELECT id FROM especialidades WHERE codigo = 'AR100'), 1, 'Tener la especialidad Orden cerrado - Avanzado.'),
 ((SELECT id FROM especialidades WHERE codigo = 'AR100'), 2, 'Enumere algunas reglas de seguridad para practicar orden cerrado. Tener en cuenta el tipo de suelo y calzado.'),
 ((SELECT id FROM especialidades WHERE codigo = 'AR100'), 3, 'Demostrar conocimiento en primeros auxilios para los siguientes puntos:
