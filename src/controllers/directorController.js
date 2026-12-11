@@ -266,8 +266,7 @@ const obtenerMetricas = async (req, res) => {
           SUM(a.presente) AS presentes,
           SUM(a.biblia) AS biblia,
           SUM(a.cuota) AS cuota,
-          SUM(a.panuelo) AS panuelo,
-          SUM(a.tarea) AS tarea
+          SUM(a.panuelo) AS panuelo
         FROM asistencia AS a
         JOIN usuarios AS u ON u.id = a.usuario_id AND u.rol = 'CONQUISTADOR' AND u.estado = 'ACTIVO'
         GROUP BY a.fecha
@@ -318,8 +317,7 @@ const obtenerMetricas = async (req, res) => {
           // Sobre los presentes: de los que vinieron, cuántos trajeron la Biblia, el pañuelo, etc.
           biblia: porcentajeDe(dia.biblia),
           cuota: porcentajeDe(dia.cuota),
-          panuelo: porcentajeDe(dia.panuelo),
-          tarea: porcentajeDe(dia.tarea)
+          panuelo: porcentajeDe(dia.panuelo)
         };
       })
     });

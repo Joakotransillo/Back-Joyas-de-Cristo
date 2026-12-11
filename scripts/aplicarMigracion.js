@@ -36,7 +36,7 @@ const CARPETA = path.join(__dirname, '..', 'database', 'migrations');
     await conexion.end();
   }
 })().catch((error) => {
-  if (error.code === 'ER_TABLE_EXISTS_ERROR' || error.code === 'ER_DUP_FIELDNAME') {
+  if (['ER_TABLE_EXISTS_ERROR', 'ER_DUP_FIELDNAME', 'ER_CANT_DROP_FIELD_OR_KEY'].includes(error.code)) {
     console.error('Parece que esta migración ya estaba aplicada:', error.sqlMessage);
   } else {
     console.error('No se pudo aplicar la migración:', error.code || '', error.sqlMessage || error.message);
