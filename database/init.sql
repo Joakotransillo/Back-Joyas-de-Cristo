@@ -1,6 +1,6 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS clases_completadas, movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, recursos_biblioteca, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS clases_completadas, movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, videoteca_videos, biblioteca_libros, biblioteca_categorias, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
   solicitudes_registro, recuperaciones_contrasena, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -243,15 +243,45 @@ CREATE TABLE especialidades_usuario (
       FOREIGN KEY (evaluador_id) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE recursos_biblioteca (
+-- Biblioteca (libros en PDF) y videoteca (videos de YouTube). Las categorías iniciales van en seed.sql.
+CREATE TABLE biblioteca_categorias (
     id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    titulo VARCHAR(255) NOT NULL,
-    descripcion TEXT,
-    tipo VARCHAR(20) NOT NULL,
-    enlace_url VARCHAR(255) NOT NULL,
-    categoria VARCHAR(50),
-    subido_por INT,
-    CONSTRAINT fk_recursos_subido_por
+    seccion ENUM('LIBROS', 'VIDEOS') NOT NULL,
+    nombre VARCHAR(60) NOT NULL,
+    orden INT NOT NULL DEFAULT 0,
+    UNIQUE KEY uq_biblioteca_categorias (seccion, nombre)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- El PDF va en la base, como las planillas médicas (hasta 15 MB cada uno).
+CREATE TABLE biblioteca_libros (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    categoria_id INT NOT NULL,
+    titulo VARCHAR(150) NOT NULL,
+    descripcion VARCHAR(500) NULL,
+    archivo MEDIUMBLOB NOT NULL,
+    tamano INT NOT NULL,
+    subido_por INT NULL,
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_biblioteca_libros_categoria (categoria_id),
+    CONSTRAINT fk_biblioteca_libros_categoria
+      FOREIGN KEY (categoria_id) REFERENCES biblioteca_categorias(id),
+    CONSTRAINT fk_biblioteca_libros_subido_por
+      FOREIGN KEY (subido_por) REFERENCES usuarios(id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Del video se guarda solo el identificador de YouTube (11 caracteres).
+CREATE TABLE videoteca_videos (
+    id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    categoria_id INT NOT NULL,
+    titulo VARCHAR(150) NOT NULL,
+    descripcion VARCHAR(500) NULL,
+    youtube_id CHAR(11) NOT NULL,
+    subido_por INT NULL,
+    creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_videoteca_videos_categoria (categoria_id),
+    CONSTRAINT fk_videoteca_videos_categoria
+      FOREIGN KEY (categoria_id) REFERENCES biblioteca_categorias(id),
+    CONSTRAINT fk_videoteca_videos_subido_por
       FOREIGN KEY (subido_por) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
