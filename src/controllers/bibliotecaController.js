@@ -4,6 +4,8 @@ const pool = require('../config/db');
 // La ve cualquiera del club con cuenta; cargan, editan y borran la dirección y el secretario.
 
 const TAMANO_MAXIMO = 15 * 1024 * 1024;
+// La portada la achica el front (unos 50 KB); el tope deja margen.
+const TAMANO_MAXIMO_PORTADA = 1024 * 1024;
 const SECCIONES = ['LIBROS', 'VIDEOS'];
 
 const crearError = (status, mensaje) => Object.assign(new Error(mensaje), { status });
@@ -74,12 +76,29 @@ const buscarCategoria = async (conexion, categoriaId, seccion) => {
   return id;
 };
 
+// El tipo de imagen se deduce de los primeros bytes, no del encabezado que manda el cliente.
+const tipoDeImagen = (buffer) => {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) return 'image/jpeg';
+  if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) {
+    return 'image/png';
+  }
+  if (buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP') {
+    return 'image/webp';
+  }
+  return null;
+};
+
+// Columnas del libro sin los archivos. portada_version es null si no tiene portada.
+const COLUMNAS_LIBRO = `id, categoria_id, titulo, descripcion, tamano, creado_en,
+  IF(portada IS NULL, NULL, portada_version) AS portada_version`;
+
 const libroPublico = (fila) => ({
   id: fila.id,
   categoria_id: fila.categoria_id,
   titulo: fila.titulo,
   descripcion: fila.descripcion,
   tamano: fila.tamano,
+  portada_version: fila.portada_version === null || fila.portada_version === undefined ? null : Number(fila.portada_version),
   creado_en: fila.creado_en
 });
 
@@ -103,7 +122,7 @@ const obtenerBiblioteca = async (req, res) => {
        ORDER BY seccion, orden, nombre`
     );
     const [libros] = await pool.execute(
-      `SELECT id, categoria_id, titulo, descripcion, tamano, creado_en
+      `SELECT ${COLUMNAS_LIBRO}
        FROM biblioteca_libros ORDER BY creado_en DESC, id DESC`
     );
     const [videos] = await pool.execute(
@@ -173,7 +192,7 @@ const subirLibro = async (req, res) => {
       [categoriaId, titulo, descripcion, contenido, contenido.length, req.auth.userId]
     );
     const [filas] = await pool.execute(
-      'SELECT id, categoria_id, titulo, descripcion, tamano, creado_en FROM biblioteca_libros WHERE id = ?',
+      `SELECT ${COLUMNAS_LIBRO} FROM biblioteca_libros WHERE id = ?`,
       [resultado.insertId]
     );
     return res.status(201).json({ libro: libroPublico(filas[0]) });
@@ -215,12 +234,79 @@ const editarLibro = async (req, res) => {
     if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'No encontramos ese libro' });
 
     const [filas] = await pool.execute(
-      'SELECT id, categoria_id, titulo, descripcion, tamano, creado_en FROM biblioteca_libros WHERE id = ?',
+      `SELECT ${COLUMNAS_LIBRO} FROM biblioteca_libros WHERE id = ?`,
       [id]
     );
     return res.json({ libro: libroPublico(filas[0]) });
   } catch (error) {
     return responderError(res, error, 'PATCH /api/biblioteca/libros/:id');
+  }
+};
+
+/**
+ * GET /api/biblioteca/libros/:id/portada
+ * La imagen de la portada (404 si el libro no tiene).
+ */
+const verPortadaLibro = async (req, res) => {
+  const id = parsearId(req.params.id);
+  if (!id) return res.status(400).json({ mensaje: 'El libro pedido no es válido' });
+  try {
+    const [filas] = await pool.execute('SELECT portada, portada_tipo FROM biblioteca_libros WHERE id = ?', [id]);
+    if (filas.length === 0 || !filas[0].portada) return res.status(404).json({ mensaje: 'Ese libro no tiene portada' });
+    res.set({
+      'Content-Type': filas[0].portada_tipo,
+      // La URL lleva la versión (?v=), así que se puede guardar: si cambia la portada, cambia la URL.
+      'Cache-Control': 'private, max-age=604800',
+      'X-Content-Type-Options': 'nosniff'
+    });
+    return res.send(filas[0].portada);
+  } catch (error) {
+    return responderError(res, error, 'GET /api/biblioteca/libros/:id/portada');
+  }
+};
+
+/**
+ * PUT /api/biblioteca/libros/:id/portada
+ * Cambia la portada. El cuerpo es la imagen (JPG, PNG o WebP, hasta 1 MB).
+ */
+const cambiarPortadaLibro = async (req, res) => {
+  const id = parsearId(req.params.id);
+  if (!id) return res.status(400).json({ mensaje: 'El libro pedido no es válido' });
+  const contenido = Buffer.isBuffer(req.body) ? req.body : null;
+  if (!contenido || contenido.length === 0) return res.status(400).json({ mensaje: 'Elegí una imagen para la portada' });
+  if (contenido.length > TAMANO_MAXIMO_PORTADA) return res.status(413).json({ mensaje: 'La portada pesa más de 1 MB' });
+  const tipo = tipoDeImagen(contenido);
+  if (!tipo) return res.status(400).json({ mensaje: 'La portada tiene que ser una imagen JPG, PNG o WebP' });
+
+  try {
+    const [resultado] = await pool.execute(
+      `UPDATE biblioteca_libros
+       SET portada = ?, portada_tipo = ?, portada_version = portada_version + 1
+       WHERE id = ?`,
+      [contenido, tipo, id]
+    );
+    if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'No encontramos ese libro' });
+    const [filas] = await pool.execute(`SELECT ${COLUMNAS_LIBRO} FROM biblioteca_libros WHERE id = ?`, [id]);
+    return res.json({ libro: libroPublico(filas[0]) });
+  } catch (error) {
+    return responderError(res, error, 'PUT /api/biblioteca/libros/:id/portada');
+  }
+};
+
+/** DELETE /api/biblioteca/libros/:id/portada — vuelve a la tapa de color. */
+const quitarPortadaLibro = async (req, res) => {
+  const id = parsearId(req.params.id);
+  if (!id) return res.status(400).json({ mensaje: 'El libro pedido no es válido' });
+  try {
+    const [resultado] = await pool.execute(
+      'UPDATE biblioteca_libros SET portada = NULL, portada_tipo = NULL WHERE id = ?',
+      [id]
+    );
+    if (resultado.affectedRows === 0) return res.status(404).json({ mensaje: 'No encontramos ese libro' });
+    const [filas] = await pool.execute(`SELECT ${COLUMNAS_LIBRO} FROM biblioteca_libros WHERE id = ?`, [id]);
+    return res.json({ libro: libroPublico(filas[0]) });
+  } catch (error) {
+    return responderError(res, error, 'DELETE /api/biblioteca/libros/:id/portada');
   }
 };
 
@@ -396,6 +482,9 @@ module.exports = {
   extraerIdYoutube,
   obtenerBiblioteca,
   verArchivoLibro,
+  verPortadaLibro,
+  cambiarPortadaLibro,
+  quitarPortadaLibro,
   subirLibro,
   editarLibro,
   borrarLibro,
