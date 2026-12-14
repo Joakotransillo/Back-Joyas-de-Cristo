@@ -841,6 +841,31 @@ const swaggerDocument = {
         responses: { 200: { description: 'application/pdf' }, 404: { description: 'No existe' } }
       }
     },
+    '/api/biblioteca/libros/{id}/portada': {
+      get: {
+        summary: 'La portada de un libro',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Imagen JPG, PNG o WebP' }, 404: { description: 'No existe o no tiene portada' } }
+      },
+      put: {
+        summary: 'Cambia la portada (dirección y secretario)',
+        description: 'El cuerpo es la imagen cruda (JPG, PNG o WebP, hasta 1 MB). Suma 1 a portada_version.',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } } } },
+        responses: { 200: { description: 'libro' }, 400: { description: 'No es una imagen' }, 404: { description: 'No existe' }, 413: { description: 'Pesa más de 1 MB' } }
+      },
+      delete: {
+        summary: 'Quita la portada (vuelve a la tapa de color)',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'libro' }, 404: { description: 'No existe' } }
+      }
+    },
     '/api/biblioteca/videos': {
       post: {
         summary: 'Agrega un video de YouTube (dirección y secretario)',
