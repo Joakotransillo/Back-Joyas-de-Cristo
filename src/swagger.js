@@ -787,6 +787,110 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/biblioteca': {
+      get: {
+        summary: 'Biblioteca y videoteca: categorías, libros (sin el PDF) y videos',
+        description: 'La ve cualquiera con cuenta. `puede_editar` es true para la dirección y el secretario.',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'puede_editar, categorias, libros y videos' } }
+      }
+    },
+    '/api/biblioteca/libros': {
+      post: {
+        summary: 'Sube un libro en PDF (dirección y secretario)',
+        description: 'El cuerpo es el PDF crudo (Content-Type: application/pdf, hasta 15 MB). Título, categoría y descripción van en la URL.',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'titulo', in: 'query', required: true, schema: { type: 'string', maxLength: 150 } },
+          { name: 'categoria_id', in: 'query', required: true, schema: { type: 'integer' } },
+          { name: 'descripcion', in: 'query', required: false, schema: { type: 'string', maxLength: 500 } }
+        ],
+        requestBody: { required: true, content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } } },
+        responses: {
+          201: { description: 'libro' },
+          400: { description: 'Falta el título, la categoría no es de libros o el archivo no es un PDF' },
+          403: { description: 'No es la dirección ni el secretario' },
+          413: { description: 'El PDF pesa más de 15 MB' }
+        }
+      }
+    },
+    '/api/biblioteca/libros/{id}': {
+      patch: {
+        summary: 'Cambia título, descripción o categoría de un libro',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'libro' }, 400: { description: 'Datos inválidos' }, 404: { description: 'No existe' } }
+      },
+      delete: {
+        summary: 'Borra un libro',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Libro borrado' }, 404: { description: 'No existe' } }
+      }
+    },
+    '/api/biblioteca/libros/{id}/archivo': {
+      get: {
+        summary: 'El PDF de un libro',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'application/pdf' }, 404: { description: 'No existe' } }
+      }
+    },
+    '/api/biblioteca/videos': {
+      post: {
+        summary: 'Agrega un video de YouTube (dirección y secretario)',
+        description: 'Body: { titulo, categoria_id, url, descripcion? }. Acepta enlaces youtube.com/watch, youtu.be, shorts, live y embed.',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'video' }, 400: { description: 'Enlace o datos inválidos' }, 403: { description: 'Sin permiso' } }
+      }
+    },
+    '/api/biblioteca/videos/{id}': {
+      patch: {
+        summary: 'Cambia título, descripción, categoría o enlace de un video',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'video' }, 400: { description: 'Datos inválidos' }, 404: { description: 'No existe' } }
+      },
+      delete: {
+        summary: 'Borra un video',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Video borrado' }, 404: { description: 'No existe' } }
+      }
+    },
+    '/api/biblioteca/categorias': {
+      post: {
+        summary: 'Crea una categoría (dirección y secretario)',
+        description: "Body: { seccion: 'LIBROS' | 'VIDEOS', nombre }.",
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'categoria' }, 400: { description: 'Datos inválidos' }, 409: { description: 'Ya existe con ese nombre' } }
+      }
+    },
+    '/api/biblioteca/categorias/{id}': {
+      patch: {
+        summary: 'Renombra una categoría',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'categoria' }, 404: { description: 'No existe' }, 409: { description: 'Ya existe con ese nombre' } }
+      },
+      delete: {
+        summary: 'Borra una categoría vacía',
+        tags: ['Biblioteca'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: { 200: { description: 'Categoría borrada' }, 404: { description: 'No existe' }, 409: { description: 'Tiene libros o videos' } }
+      }
+    },
     '/api/perfiles/{id}': {
       get: {
         summary: 'Perfil de una persona: datos, clases completadas y especialidades',
