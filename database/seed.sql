@@ -255,14 +255,10 @@ FROM (
 ) AS e
 JOIN categorias_especialidad AS c ON c.sigla = e.sigla;
 
--- Categorías iniciales de la biblioteca y la videoteca (la dirección y el secretario pueden sumar más).
+-- Categorías iniciales de la biblioteca. La videoteca arranca vacía: la dirección y el secretario crean sus categorías desde la app.
 INSERT IGNORE INTO biblioteca_categorias (seccion, nombre, orden) VALUES
-  ('LIBROS', 'Curso de lectura', 1),
-  ('LIBROS', 'Manuales', 2),
-  ('LIBROS', 'Cuadernillos de clase', 3),
-  ('LIBROS', 'Especialidades', 4),
-  ('VIDEOS', 'Técnicas al aire libre', 1),
-  ('VIDEOS', 'Himnos y orden cerrado', 2),
-  ('VIDEOS', 'Biblia e historias', 3),
-  ('VIDEOS', 'Recuerdos del club', 4);
+  ('LIBROS', 'Cursos de lectura', 1),
+  ('LIBROS', 'Elena de White', 2),
+  ('LIBROS', 'Ideales', 3),
+  ('LIBROS', 'Biblia y devoción', 4);
 
