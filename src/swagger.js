@@ -1009,6 +1009,154 @@ const swaggerDocument = {
         }
       }
     },
+    '/api/director/cuadernillos': {
+      get: {
+        summary: 'Cuadernillos de cada clase, para editarlos',
+        description: 'Solo la dirección. Cada clase con su cuadernillo regular y avanzado, y cuántas secciones y requisitos tiene cada uno.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          200: { description: 'clases [{ id, nombre, color_insignia, cuadernillos [{ id, tipo, secciones, requisitos }] }]' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/{id}': {
+      get: {
+        summary: 'Un cuadernillo completo para editarlo',
+        description: 'Secciones en orden, con sus requisitos. Cada requisito trae firmas (cuántos chicos lo tienen firmado) y referencias_lectura (los capítulos, si el texto dice "Lectura bíblica: ..."). Todas las rutas de edición devuelven esta misma respuesta.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'cuadernillo { id, tipo, clase, secciones [{ id, nombre, orden, requisitos [{ id, numero_item, descripcion, firmas, referencias_lectura }] }] }' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El cuadernillo no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/{id}/secciones': {
+      post: {
+        summary: 'Agregar una sección al final del cuadernillo',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { nombre: { type: 'string', maxLength: 150, example: 'I. Generales' } }, required: ['nombre'] } } } },
+        responses: {
+          201: { description: 'El cuadernillo actualizado' },
+          400: { description: 'Falta el nombre o es muy largo' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El cuadernillo no existe' },
+          409: { description: 'Ya hay una sección con ese nombre' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/secciones/{id}': {
+      patch: {
+        summary: 'Renombrar una sección',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { nombre: { type: 'string', maxLength: 150 } }, required: ['nombre'] } } } },
+        responses: {
+          200: { description: 'El cuadernillo actualizado' },
+          400: { description: 'Falta el nombre o es muy largo' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La sección no existe' },
+          409: { description: 'Ya hay una sección con ese nombre' }
+        }
+      },
+      delete: {
+        summary: 'Borrar una sección con sus requisitos',
+        description: 'Las firmas de esos requisitos también se borran. Las secciones siguientes suben un lugar.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'El cuadernillo actualizado' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La sección no existe' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/secciones/{id}/mover': {
+      post: {
+        summary: 'Subir o bajar una sección un lugar',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { direccion: { type: 'string', enum: ['arriba', 'abajo'] } }, required: ['direccion'] } } } },
+        responses: {
+          200: { description: 'El cuadernillo actualizado (sin cambios si ya estaba en la punta)' },
+          400: { description: 'Dirección inválida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La sección no existe' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/secciones/{id}/requisitos': {
+      post: {
+        summary: 'Agregar un requisito al final de la sección',
+        description: 'Si el texto dice "Lectura bíblica: Génesis 1; 2. Éxodo 3." los chicos ven la lista de capítulos para tildar.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { descripcion: { type: 'string', maxLength: 2000 } }, required: ['descripcion'] } } } },
+        responses: {
+          201: { description: 'El cuadernillo actualizado' },
+          400: { description: 'Falta el texto o es muy largo' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La sección no existe' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/requisitos/{id}': {
+      patch: {
+        summary: 'Corregir el texto de un requisito',
+        description: 'Las firmas que ya tenía se mantienen.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { descripcion: { type: 'string', maxLength: 2000 } }, required: ['descripcion'] } } } },
+        responses: {
+          200: { description: 'El cuadernillo actualizado' },
+          400: { description: 'Falta el texto o es muy largo' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El requisito no existe' }
+        }
+      },
+      delete: {
+        summary: 'Borrar un requisito',
+        description: 'Los chicos que lo tenían firmado pierden esa firma. Los siguientes se renumeran.',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'El cuadernillo actualizado' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El requisito no existe' }
+        }
+      }
+    },
+    '/api/director/cuadernillos/requisitos/{id}/mover': {
+      post: {
+        summary: 'Subir o bajar un requisito un lugar dentro de su sección',
+        tags: ['Director'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { direccion: { type: 'string', enum: ['arriba', 'abajo'] } }, required: ['direccion'] } } } },
+        responses: {
+          200: { description: 'El cuadernillo actualizado (sin cambios si ya estaba en la punta)' },
+          400: { description: 'Dirección inválida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El requisito no existe' }
+        }
+      }
+    },
     '/api/director/tesoreria': {
       get: {
         summary: 'Tesorería del club: saldo y movimientos',

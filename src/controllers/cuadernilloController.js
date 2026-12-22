@@ -95,10 +95,8 @@ const construirCuadernillo = async (usuarioId) => {
 
     if (fila.requisito_id === null) continue;
 
-    const referenciasLectura = fila.categoria_nombre === 'II. Descubrimiento Espiritual'
-      && Number(fila.numero_item) === 3
-      ? extraerReferenciasBiblicas(fila.descripcion)
-      : [];
+    // Cualquier requisito que diga "Lectura bíblica: ..." se arma como lista de capítulos para tildar.
+    const referenciasLectura = extraerReferenciasBiblicas(fila.descripcion);
 
     cuadernillo.categoriasPorId.get(fila.categoria_id).requisitos.push({
       id: fila.requisito_id,
@@ -157,15 +155,13 @@ const actualizarLecturaBiblica = async (req, res) => {
 
   try {
     const [requisitos] = await pool.execute(
-      `SELECT requisito.descripcion, requisito.numero_item,
-              categoria.nombre AS categoria_nombre,
+      `SELECT requisito.descripcion,
               progreso.id AS progreso_id
        FROM usuarios AS usuario
        JOIN clases AS clase
          ON clase.id = usuario.clase_actual_id
        JOIN cuadernillos AS cuadernillo
          ON cuadernillo.clase_id = clase.id
-        AND cuadernillo.tipo = 'REGULAR'
        JOIN categorias_cuadernillo AS categoria
          ON categoria.cuadernillo_id = cuadernillo.id
        JOIN requisitos AS requisito
@@ -176,8 +172,6 @@ const actualizarLecturaBiblica = async (req, res) => {
        WHERE usuario.id = ?
          AND usuario.estado = 'ACTIVO'
          AND requisito.id = ?
-         AND categoria.nombre = 'II. Descubrimiento Espiritual'
-         AND requisito.numero_item = 3
        LIMIT 1`,
       [req.auth.userId, requisitoId]
     );
@@ -187,11 +181,14 @@ const actualizarLecturaBiblica = async (req, res) => {
     }
 
     const requisito = requisitos[0];
+    const referenciasPermitidas = extraerReferenciasBiblicas(requisito.descripcion);
+    if (referenciasPermitidas.length === 0) {
+      return res.status(404).json({ mensaje: 'No encontramos ese punto de lectura en tu cuadernillo' });
+    }
     if (requisito.progreso_id !== null) {
       return res.status(409).json({ mensaje: 'Este punto ya fue firmado por tu consejero' });
     }
 
-    const referenciasPermitidas = extraerReferenciasBiblicas(requisito.descripcion);
     if (!referenciasPermitidas.includes(referencia)) {
       return res.status(400).json({ mensaje: 'La referencia no pertenece a este punto del cuadernillo' });
     }

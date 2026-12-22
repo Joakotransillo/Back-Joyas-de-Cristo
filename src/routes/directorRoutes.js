@@ -34,6 +34,18 @@ const {
   requireVerTesoreria,
   requireCargarTesoreria
 } = require('../controllers/tesoreriaController');
+const {
+  listarCuadernillos,
+  obtenerCuadernilloParaEditar,
+  crearSeccion,
+  renombrarSeccion,
+  borrarSeccion,
+  moverSeccion,
+  crearRequisito,
+  editarRequisito,
+  borrarRequisito,
+  moverRequisito
+} = require('../controllers/cuadernilloEditorController');
 
 const router = express.Router();
 
@@ -81,6 +93,18 @@ router.get('/tesoreria', ...verTesoreria, obtenerTesoreria);
 router.post('/tesoreria/movimientos', ...cargarTesoreria, crearMovimiento);
 router.patch('/tesoreria/movimientos/:id', ...cargarTesoreria, editarMovimiento);
 router.delete('/tesoreria/movimientos/:id', ...cargarTesoreria, borrarMovimiento);
+
+// Cuadernillos de clase: los arma y los corrige solo la dirección (secciones y requisitos).
+router.get('/cuadernillos', ...soloDireccion, listarCuadernillos);
+router.get('/cuadernillos/:id', ...soloDireccion, obtenerCuadernilloParaEditar);
+router.post('/cuadernillos/:id/secciones', ...soloDireccion, crearSeccion);
+router.patch('/cuadernillos/secciones/:id', ...soloDireccion, renombrarSeccion);
+router.delete('/cuadernillos/secciones/:id', ...soloDireccion, borrarSeccion);
+router.post('/cuadernillos/secciones/:id/mover', ...soloDireccion, moverSeccion);
+router.post('/cuadernillos/secciones/:id/requisitos', ...soloDireccion, crearRequisito);
+router.patch('/cuadernillos/requisitos/:id', ...soloDireccion, editarRequisito);
+router.delete('/cuadernillos/requisitos/:id', ...soloDireccion, borrarRequisito);
+router.post('/cuadernillos/requisitos/:id/mover', ...soloDireccion, moverRequisito);
 
 // Los eventos del club los carga el secretario: ver /api/eventos (eventosRoutes).
 
