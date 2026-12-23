@@ -386,6 +386,29 @@ const swaggerDocument = {
           404: { description: 'No existe una categoría con esa sigla' },
           500: { description: 'Error interno del servidor' }
         }
+      },
+      post: {
+        summary: 'Crear una especialidad',
+        description: 'Los puntos y el parche se cargan después.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: {
+          nombre: { type: 'string', maxLength: 100 },
+          categoria_id: { type: 'integer' },
+          codigo: { type: 'string', nullable: true, example: 'EN001', description: 'La sigla de la categoría y tres números' },
+          nivel: { type: 'integer', nullable: true, minimum: 1, maximum: 3 },
+          anio: { type: 'integer', nullable: true },
+          institucion: { type: 'string', nullable: true, maxLength: 120 },
+          nota: { type: 'string', nullable: true, maxLength: 4000 }
+        }, required: ['nombre', 'categoria_id'] } } } },
+        responses: {
+          201: { description: 'La especialidad creada' },
+          400: { description: 'Datos inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          409: { description: 'Código o nombre repetido' },
+          500: { description: 'Error interno del servidor' }
+        }
       }
     },
     '/api/especialidades/{id}': {
@@ -399,6 +422,171 @@ const swaggerDocument = {
           200: { description: 'Especialidad con categoria_sigla, categoria_color, nivel, anio, completada y preguntas' },
           400: { description: 'Identificador inválido' },
           401: { description: 'Falta un token válido o la sesión está vencida' },
+          404: { description: 'La especialidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      patch: {
+        summary: 'Corregir la ficha de una especialidad',
+        description: 'Se manda la ficha completa. Los puntos van aparte.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: {
+          nombre: { type: 'string', maxLength: 100 },
+          categoria_id: { type: 'integer' },
+          codigo: { type: 'string', nullable: true, example: 'EN001', description: 'La sigla de la categoría y tres números' },
+          nivel: { type: 'integer', nullable: true, minimum: 1, maximum: 3 },
+          anio: { type: 'integer', nullable: true },
+          institucion: { type: 'string', nullable: true, maxLength: 120 },
+          nota: { type: 'string', nullable: true, maxLength: 4000 }
+        }, required: ['nombre', 'categoria_id'] } } } },
+        responses: {
+          200: { description: 'La especialidad completa actualizada' },
+          400: { description: 'Datos inválidos' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La especialidad no existe' },
+          409: { description: 'Código o nombre repetido' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      delete: {
+        summary: 'Borrar una especialidad',
+        description: 'Quienes la tenían aprobada la pierden.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'Borrada' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La especialidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades/{id}/editar': {
+      get: {
+        summary: 'La especialidad completa para editarla',
+        description: 'Trae aprobadas (cuántas personas la tienen), parche_subido y los puntos con su desarrollo. Los cambios devuelven esta misma respuesta.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'especialidad' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La especialidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades/{id}/puntos': {
+      post: {
+        summary: 'Agregar un punto al final',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pregunta: { type: 'string', maxLength: 5000 }, desarrollo: { type: 'string', nullable: true, maxLength: 10000 } }, required: ['pregunta'] } } } },
+        responses: {
+          201: { description: 'La especialidad completa actualizada' },
+          400: { description: 'Falta el punto o es muy largo' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La especialidad no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades/puntos/{id}': {
+      patch: {
+        summary: 'Corregir un punto y su desarrollo',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pregunta: { type: 'string', maxLength: 5000 }, desarrollo: { type: 'string', nullable: true, maxLength: 10000 } }, required: ['pregunta'] } } } },
+        responses: {
+          200: { description: 'La especialidad completa actualizada' },
+          400: { description: 'Falta el punto o es muy largo' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El punto no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      delete: {
+        summary: 'Borrar un punto',
+        description: 'Los siguientes se renumeran.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'La especialidad completa actualizada' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El punto no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades/puntos/{id}/mover': {
+      post: {
+        summary: 'Subir o bajar un punto un lugar',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { direccion: { type: 'string', enum: ['arriba', 'abajo'] } }, required: ['direccion'] } } } },
+        responses: {
+          200: { description: 'La especialidad completa actualizada' },
+          400: { description: 'Dirección inválida' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'El punto no existe' },
+          500: { description: 'Error interno del servidor' }
+        }
+      }
+    },
+    '/api/especialidades/{id}/parche': {
+      get: {
+        summary: 'El parche que subió la dirección',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'La imagen' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          404: { description: 'No tiene un parche subido' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      put: {
+        summary: 'Subir o cambiar el parche',
+        description: 'JPG, PNG o WebP, hasta 1 MB. Reemplaza en pantalla al del manual.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        requestBody: { required: true, content: { 'image/jpeg': { schema: { type: 'string', format: 'binary' } }, 'image/png': { schema: { type: 'string', format: 'binary' } }, 'image/webp': { schema: { type: 'string', format: 'binary' } } } },
+        responses: {
+          200: { description: 'La especialidad completa actualizada' },
+          400: { description: 'No es una imagen válida' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
+          404: { description: 'La especialidad no existe' },
+          413: { description: 'Pesa más de 1 MB' },
+          500: { description: 'Error interno del servidor' }
+        }
+      },
+      delete: {
+        summary: 'Quitar el parche subido',
+        description: 'Vuelve al parche del manual, si tenía.',
+        tags: ['Especialidades'],
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }],
+        responses: {
+          200: { description: 'La especialidad completa actualizada' },
+          401: { description: 'Falta un token válido o la sesión está vencida' },
+          403: { description: 'Solo la dirección' },
           404: { description: 'La especialidad no existe' },
           500: { description: 'Error interno del servidor' }
         }

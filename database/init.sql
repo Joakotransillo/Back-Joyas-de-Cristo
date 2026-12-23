@@ -1,6 +1,6 @@
 -- Recrea el esquema completo. No ejecutar sobre una base con datos que se quieran conservar.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS clases_completadas, movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, videoteca_videos, biblioteca_libros, biblioteca_categorias, preguntas_especialidad, especialidades_usuario,
+DROP TABLE IF EXISTS especialidades_parches, clases_completadas, movimientos_caja, planillas_medicas_paginas, planillas_medicas, fotos_perfil, eventos, avisos, asistencia, videoteca_videos, biblioteca_libros, biblioteca_categorias, preguntas_especialidad, especialidades_usuario,
   progreso_lectura_biblica, progreso_cuadernillo, requisitos, categorias_cuadernillo, cuadernillos,
   solicitudes_registro, recuperaciones_contrasena, sesiones, usuarios, especialidades, categorias_especialidad, clases, unidades;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -65,6 +65,19 @@ CREATE TABLE especialidades (
     UNIQUE KEY uq_especialidades_codigo (codigo),
     CONSTRAINT fk_especialidades_categoria
       FOREIGN KEY (categoria_id) REFERENCES categorias_especialidad(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Parches que sube la dirección. Mientras haya uno, especialidades.insignia_url apunta a la API;
+-- insignia_original guarda la foto del manual para volver a ella si se quita el subido.
+-- La fila queda con imagen NULL al quitarlo, así la versión nunca se repite y el navegador no muestra uno viejo.
+CREATE TABLE especialidades_parches (
+    especialidad_id INT NOT NULL PRIMARY KEY,
+    imagen MEDIUMBLOB NULL,
+    tipo VARCHAR(30) NULL,
+    version INT NOT NULL DEFAULT 1,
+    insignia_original VARCHAR(255) NULL,
+    CONSTRAINT fk_especialidades_parches
+      FOREIGN KEY (especialidad_id) REFERENCES especialidades(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- El desarrollo es material para consejeros: la API solo lo envía a CONSEJERO y DIRECTOR.
