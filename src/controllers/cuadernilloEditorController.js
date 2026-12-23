@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { extraerReferenciasBiblicas } = require('../utils/lecturasBiblicas');
+const { ErrorEditor, idValido, textoLimpio, direccionValida, enTransaccion } = require('../utils/editor');
 
 // Editor de los cuadernillos de clase: solo la dirección. Cada cambio devuelve el cuadernillo
 // completo, así la pantalla queda igual a lo que está guardado.
@@ -7,44 +8,11 @@ const { extraerReferenciasBiblicas } = require('../utils/lecturasBiblicas');
 const LARGO_SECCION = 150;
 const LARGO_REQUISITO = 2000;
 
-const idValido = (valor) => {
-  const id = Number(valor);
-  return Number.isInteger(id) && id > 0 ? id : null;
-};
-
-const textoLimpio = (valor) => (typeof valor === 'string' ? valor.trim().replace(/\s+\n/g, '\n') : '');
-
-const direccionValida = (valor) => (valor === 'arriba' || valor === 'abajo' ? valor : null);
-
-/** Respuesta de error con el formato de siempre. */
-class ErrorEditor extends Error {
-  constructor(status, mensaje) {
-    super(mensaje);
-    this.status = status;
-  }
-}
-
 const responderError = (res, error, contexto) => {
   if (error instanceof ErrorEditor) return res.status(error.status).json({ mensaje: error.message });
   if (error?.code === 'ER_DUP_ENTRY') return res.status(409).json({ mensaje: 'Ya hay una sección con ese nombre en este cuadernillo' });
   console.error(`Error al ${contexto}:`, error);
   return res.status(500).json({ mensaje: 'Error interno del servidor' });
-};
-
-/** Corre fn dentro de una transacción y libera la conexión pase lo que pase. */
-const enTransaccion = async (fn) => {
-  const conexion = await pool.getConnection();
-  try {
-    await conexion.beginTransaction();
-    const resultado = await fn(conexion);
-    await conexion.commit();
-    return resultado;
-  } catch (error) {
-    await conexion.rollback().catch(() => {});
-    throw error;
-  } finally {
-    conexion.release();
-  }
 };
 
 /** Cuadernillo completo para el editor, con cuántos chicos firmaron cada requisito. */
