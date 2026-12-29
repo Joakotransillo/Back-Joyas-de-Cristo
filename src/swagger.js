@@ -1540,18 +1540,18 @@ const swaggerDocument = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'fecha', in: 'query', required: true, schema: { type: 'string', example: '2026-12-12' } }],
         responses: {
-          200: { description: 'fecha, guardada y conquistadores (id, nombre_completo, foto_version, clase, unidad, registro)' },
+          200: { description: 'fecha, guardada y conquistadores (id, nombre_completo, foto_version, clase, unidad, registro, cuota_pagada: otro día de ese mes en que ya pagó la cuota, o null)' },
           400: { description: 'Fecha inválida o futura' },
           403: { description: 'No es la dirección ni el secretario' }
         }
       },
       post: {
         summary: 'Guarda o corrige la asistencia de un sábado',
-        description: 'Body: { fecha, registros: [{ conquistador_id, presente, biblia, cuota, panuelo }] }. Si no vino, las marcas quedan en falso.',
+        description: 'Body: { fecha, registros: [{ conquistador_id, presente, biblia, cuota, panuelo }] }. Si no vino, las marcas quedan en falso. La cuota va una vez por mes: si ya la pagó otro día no se marca de nuevo, el resto se guarda y se avisa en cuotas_repetidas.',
         tags: ['Asistencia'],
         security: [{ bearerAuth: [] }],
         responses: {
-          200: { description: 'guardados y presentes' },
+          200: { description: 'guardados, presentes y cuotas_repetidas (id, nombre_completo, fecha en que ya había pagado)' },
           400: { description: 'Datos inválidos o conquistadores inactivos' },
           403: { description: 'No es la dirección ni el secretario' }
         }
@@ -1574,7 +1574,7 @@ const swaggerDocument = {
     '/api/puntos': {
       get: {
         summary: 'Ranking de puntos de asistencia del año',
-        description: 'Presente vale 1 y Biblia, cuota y pañuelo valen 0,5 cada una. Individual (conquistadores activos, con empates que comparten puesto) y por unidad (promedio por integrante). Dirección y consejeros reciben `individual`; un conquistador recibe `yo` (sus puntos, su puesto y su unidad) y `individual` en null.',
+        description: 'Presente vale 1 y Biblia y pañuelo valen 0,5 cada una; la cuota vale 0,5 una sola vez por mes. Individual (conquistadores activos, con empates que comparten puesto) y por unidad (promedio por integrante). Dirección y consejeros reciben `individual`; un conquistador recibe `yo` (sus puntos, su puesto y su unidad) y `individual` en null.',
         tags: ['Asistencia'],
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'anio', in: 'query', required: false, schema: { type: 'integer', example: 2026 }, description: 'Por defecto, el año actual' }],

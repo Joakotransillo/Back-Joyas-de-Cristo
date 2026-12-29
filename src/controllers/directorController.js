@@ -277,7 +277,11 @@ const obtenerMetricas = async (req, res) => {
           COUNT(*) AS registrados,
           SUM(a.presente) AS presentes,
           SUM(a.biblia) AS biblia,
-          SUM(a.cuota) AS cuota,
+          SUM(a.presente AND EXISTS (
+            SELECT 1 FROM asistencia AS pago
+            WHERE pago.usuario_id = a.usuario_id AND pago.cuota = TRUE
+              AND pago.fecha BETWEEN DATE_FORMAT(a.fecha, '%Y-%m-01') AND a.fecha
+          )) AS cuota,
           SUM(a.panuelo) AS panuelo
         FROM asistencia AS a
         JOIN usuarios AS u ON u.id = a.usuario_id AND u.rol = 'CONQUISTADOR' AND u.estado = 'ACTIVO'
@@ -334,7 +338,8 @@ const obtenerMetricas = async (req, res) => {
           registrados,
           presentes,
           porcentaje_presentes: registrados ? Math.round((presentes / registrados) * 100) : 0,
-          // Sobre los presentes: de los que vinieron, cuántos trajeron la Biblia, el pañuelo, etc.
+          // Sobre los presentes: de los que vinieron, cuántos trajeron la Biblia o el pañuelo,
+          // y cuántos ya tenían paga la cuota de ese mes (ese día o un sábado anterior).
           biblia: porcentajeDe(dia.biblia),
           cuota: porcentajeDe(dia.cuota),
           panuelo: porcentajeDe(dia.panuelo)
