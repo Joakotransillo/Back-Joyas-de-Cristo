@@ -19,8 +19,26 @@ function fechaValida(valor) {
 }
 
 /**
+ * La cuota es por mes: qué día la pagó cada chico en el mes de esa fecha, sin contar ese mismo día.
+ * Devuelve un Map de usuario_id a 'AAAA-MM-DD' (el primero, si quedó repetida de antes).
+ */
+async function cuotasDelMes(db, fecha, ids = null) {
+  if (ids && ids.length === 0) return new Map();
+  const [filas] = await db.query(
+    `SELECT usuario_id, DATE_FORMAT(MIN(fecha), '%Y-%m-%d') AS fecha
+     FROM asistencia
+     WHERE cuota = TRUE AND fecha BETWEEN ? AND LAST_DAY(?) AND fecha <> ?
+       ${ids ? 'AND usuario_id IN (?)' : ''}
+     GROUP BY usuario_id`,
+    [fecha.slice(0, 8) + '01', fecha, fecha, ...(ids ? [ids] : [])]
+  );
+  return new Map(filas.map((fila) => [fila.usuario_id, fila.fecha]));
+}
+
+/**
  * GET /api/secretaria/asistencia?fecha=AAAA-MM-DD
  * Planilla de un sábado con todos los conquistadores activos (por unidad y nombre) y lo que ya se cargó.
+ * cuota_pagada es el otro día del mes en que ya pagó la cuota (o null): en ese caso no se vuelve a marcar.
  * La toman la dirección y el secretario; los consejeros ven el resumen de su clase (resumenDeMiClase).
  */
 const obtenerAsistencia = async (req, res) => {
@@ -47,6 +65,7 @@ const obtenerAsistencia = async (req, res) => {
       [fecha]
     );
 
+    const pagadas = await cuotasDelMes(pool, fecha);
     const conquistadores = filas.map((fila) => ({
       id: fila.id,
       nombre_completo: fila.nombre_completo,
@@ -55,7 +74,11 @@ const obtenerAsistencia = async (req, res) => {
       unidad: fila.unidad_id === null ? null : { id: fila.unidad_id, nombre: fila.unidad_nombre },
       registro: fila.presente === null
         ? null
-        : Object.fromEntries(CAMPOS.map((campo) => [campo, Boolean(fila[campo])]))
+        : {
+          ...Object.fromEntries(CAMPOS.map((campo) => [campo, Boolean(fila[campo])])),
+          cuota: Boolean(fila.cuota) && !pagadas.has(fila.id)
+        },
+      cuota_pagada: pagadas.get(fila.id) || null
     }));
 
     return res.json({
@@ -73,6 +96,8 @@ const obtenerAsistencia = async (req, res) => {
  * POST /api/secretaria/asistencia
  * Body: { fecha, registros: [{ conquistador_id, presente, biblia, cuota, panuelo }] }
  * Guarda (o corrige) la asistencia de un sábado. Si no estuvo presente, el resto queda en falso.
+ * La cuota va una sola vez por mes: si ya la pagó otro día, no se marca de nuevo, el resto se guarda igual
+ * y se avisa en cuotas_repetidas.
  */
 const guardarAsistencia = async (req, res) => {
   const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body) ? req.body : {};
@@ -108,15 +133,24 @@ const guardarAsistencia = async (req, res) => {
     transaccion = true;
 
     const ids = [...vistos];
+    // Se bloquean los chicos para que dos planillas del mismo mes guardadas a la vez no marquen dos cuotas.
     const [miembros] = await conexion.execute(
-      `SELECT id FROM usuarios
+      `SELECT id, nombre_completo FROM usuarios
        WHERE id IN (${ids.map(() => '?').join(', ')})
-         AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'`,
+         AND rol = 'CONQUISTADOR' AND estado = 'ACTIVO'
+       ORDER BY id
+       FOR UPDATE`,
       ids
     );
     if (miembros.length !== ids.length) {
       throw crearError(400, 'Uno o más conquistadores no existen o no están activos');
     }
+
+    const pagadas = await cuotasDelMes(conexion, body.fecha, ids);
+    const nombres = new Map(miembros.map((miembro) => [miembro.id, miembro.nombre_completo]));
+    const cuotasRepetidas = body.registros
+      .filter((registro) => registro.presente === true && registro.cuota === true && pagadas.has(registro.conquistador_id))
+      .map(({ conquistador_id: id }) => ({ id, nombre_completo: nombres.get(id), fecha: pagadas.get(id) }));
 
     const valores = body.registros.map((registro) => {
       const presente = registro.presente === true;
@@ -125,7 +159,7 @@ const guardarAsistencia = async (req, res) => {
         body.fecha,
         presente,
         presente && registro.biblia === true,
-        presente && registro.cuota === true,
+        presente && registro.cuota === true && !pagadas.has(registro.conquistador_id),
         presente && registro.panuelo === true,
         req.auth.userId
       ];
@@ -150,7 +184,8 @@ const guardarAsistencia = async (req, res) => {
       mensaje: 'Asistencia guardada',
       fecha: body.fecha,
       guardados: valores.length,
-      presentes: valores.filter((valor) => valor[2]).length
+      presentes: valores.filter((valor) => valor[2]).length,
+      cuotas_repetidas: cuotasRepetidas
     });
   } catch (error) {
     if (conexion && transaccion) await conexion.rollback().catch(() => {});

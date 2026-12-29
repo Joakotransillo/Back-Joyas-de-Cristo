@@ -3,8 +3,14 @@ const { FOTO_VERSION_SQL, fotoVersion } = require('./fotoPerfilController');
 
 // Puntos de la asistencia: presente vale 1 y cada marca (Biblia, cuota, pañuelo) vale 0,5.
 // Las marcas solo se guardan si el chico vino (asistenciaController), así que no hace falta volver a chequearlo.
+// La cuota es por mes: suma una sola vez por mes, aunque haya quedado marcada dos sábados.
 // Se cuenta en medios puntos para no sumar decimales: presente = 2 medios, cada marca = 1.
 const MARCAS = ['biblia', 'cuota', 'panuelo'];
+const CUENTA = {
+  biblia: 'SUM(biblia)',
+  cuota: 'COUNT(DISTINCT CASE WHEN cuota THEN MONTH(fecha) END)',
+  panuelo: 'SUM(panuelo)'
+};
 const VALORES = { presente: 1, marca: 0.5 };
 
 const anioActual = () => new Date().getFullYear();
@@ -50,9 +56,9 @@ const obtenerPuntos = async (req, res) => {
         LEFT JOIN fotos_perfil AS foto ON foto.usuario_id = u.id
         LEFT JOIN (
           SELECT usuario_id,
-            SUM(2 * presente + ${MARCAS.join(' + ')}) AS medios,
+            2 * SUM(presente) + ${MARCAS.map((marca) => CUENTA[marca]).join(' + ')} AS medios,
             SUM(presente) AS presentes,
-            ${MARCAS.map((marca) => `SUM(${marca}) AS ${marca}`).join(', ')}
+            ${MARCAS.map((marca) => `${CUENTA[marca]} AS ${marca}`).join(', ')}
           FROM asistencia
           WHERE fecha BETWEEN ? AND ?
           GROUP BY usuario_id
